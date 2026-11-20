@@ -177,21 +177,24 @@ dotnet publish src\QuaziNote\QuaziNote.csproj -c Release -r win-x64 --self-conta
 iscc installer\quazinote.iss
 ```
 
-Output: `installer\Output\QuaziNote-1.1.0-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
+Output: `installer\Output\QuaziNote-1.2.0-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
 Machine-wide by default, `/CURRENTUSER` for a per-user install without elevation. The
 installed copy puts its binaries in `Program Files\QuaziNote` (or
 `%LOCALAPPDATA%\Programs\QuaziNote` for a per-user install), one Start Menu entry, an
 optional desktop icon, and its own entry in Programs and Features; uninstalling removes the
 program folder but keeps your settings.
 
-The installer was verified end to end on this machine: silent per-user install, Start Menu
-shortcut pointing at the installed binary, Programs and Features entry (`QuaziNote 1.1.0`,
-publisher `Quazi`), the installed build passing `--self-test` and reporting Direct3D tier 2
-on an AMD Radeon RX 7800 XT, and screenshots of the running 1.1.0 build confirming the
-window title, the Settings menu (theme, search engine, rendering), the dark menu popups, the
-Editor style submenu, the split markdown preview and the `Markdown document (*.md)` Save As
-type. An earlier round also verified a silent uninstall that left no files, shortcut or
-registry entry behind and preserved `%APPDATA%\QuaziNote`.
+Each release is installed and checked on this machine before it ships. For 1.2.0 that was:
+silent per-user install, Programs and Features reporting `QuaziNote 1.2.0` (publisher
+`Quazi`), the installed binary reporting `--version` 1.2.0 and passing `--self-test`
+(90 checks), and screenshots of the installed build showing the formatted page view over the
+user's own document and Escape returning the tab to the style it had before. The same build,
+run from the publish folder, was screenshotted in both themes: the grey canvas and white sheet
+in light, dark sheet on darker canvas in dark, the four-item Editor style submenu with the
+current style checked, and the split preview rendering nested lists. The installed build
+reports Direct3D render tier 2 on an AMD Radeon RX 7800 XT. An
+earlier round also verified a silent uninstall that left no files, shortcut or registry entry
+behind and preserved `%APPDATA%\QuaziNote`.
 
 ## Repository layout
 
