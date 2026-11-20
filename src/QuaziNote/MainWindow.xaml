@@ -1,0 +1,50 @@
+<Window x:Class="QuaziNote.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:QuaziNote.Controls"
+        Title="QuaziNote" Width="1024" Height="640" MinWidth="360" MinHeight="200"
+        AllowDrop="True" Drop="OnWindowDrop" DragOver="OnWindowDragOver"
+        Closing="OnWindowClosing" LocationChanged="OnWindowMoved"
+        SizeChanged="OnWindowSizeChanged" StateChanged="OnWindowStateChanged"
+        Background="{DynamicResource Brush.Window.Background}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        PreviewMouseWheel="OnWindowPreviewMouseWheel" PreviewKeyDown="OnWindowPreviewKeyDown">
+    <DockPanel x:Name="Root">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top"/>
+
+        <Border x:Name="MarkdownToolbar" DockPanel.Dock="Top" Visibility="Collapsed"
+                Background="{DynamicResource Brush.TabStrip.Background}"
+                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="6,4">
+            <WrapPanel x:Name="MarkdownToolbarPanel"/>
+        </Border>
+
+        <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Height="26"
+                Background="{DynamicResource Brush.Status.Background}"
+                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
+            <Grid Margin="10,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                    <TextBlock x:Name="PositionText" Style="{StaticResource Text.Status}" MinWidth="86" Text="Ln 1, Col 1"/>
+                    <TextBlock x:Name="SelectionText" Style="{StaticResource Text.Status}" Margin="12,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="ModeText" Style="{StaticResource Text.Status}" Margin="0,0,12,0" Text="INS"/>
+                    <Button x:Name="ZoomButton" Content="100%" FontSize="12"
+                            Height="20" Padding="6,0" ToolTip="Restore default zoom (Ctrl+0)" Click="OnResetZoom"/>
+                    <TextBlock Style="{StaticResource Text.Status}" Text="  |  "/>
+                    <TextBlock x:Name="CharacterText" Style="{StaticResource Text.Status}" Text="0 characters" Margin="0,0,12,0"/>
+                    <Button x:Name="LineEndingButton" Content="Windows (CRLF)" Height="20" Padding="6,0"
+                            ToolTip="Change line endings" Click="OnLineEndingClick"/>
+                    <Button x:Name="EncodingButton" Content="UTF-8" Height="20" Padding="6,0" Margin="10,0,0,0"
+                            ToolTip="Change encoding" Click="OnEncodingClick"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border x:Name="FindBarHost" DockPanel.Dock="Bottom" Visibility="Collapsed">
+            <controls:FindBar x:Name="FindBar" CloseRequested="OnFindBarClosed"/>
+        </Border>
+
+        <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0"
+                    SelectionChanged="OnTabSelectionChanged"/>
+    </DockPanel>
+</Window>

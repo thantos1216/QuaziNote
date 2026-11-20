@@ -1,0 +1,385 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using QuaziNote.Controls;
+using QuaziNote.Dialogs;
+using QuaziNote.Services;
+
+namespace QuaziNote;
+
+/// <summary>Edit and View commands: find, replace, go to, markdown, zoom, theme, rendering and printing.</summary>
+public partial class MainWindow
+{
+    // --------------------------------------------------------------------------------------
+    // Find and replace
+    // --------------------------------------------------------------------------------------
+
+    private void ShowFindBar(bool showReplace, string? prefill = null)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        FindBarHost.Visibility = Visibility.Visible;
+        FindBar.ShowFor(editor, showReplace, prefill ?? editor.SelectedText());
+    }
+
+    private void HideFindBar()
+    {
+        FindBar.Close();
+        FindBarHost.Visibility = Visibility.Collapsed;
+        ActiveEditor?.FocusEditor();
+    }
+
+    private void OnFindBarClosed(object? sender, EventArgs e) => HideFindBar();
+
+    private void FindNext()
+    {
+        if (!FindBar.IsOpen)
+        {
+            ShowFindBar(false);
+            return;
+        }
+
+        FindBar.SearchNext();
+    }
+
+    private void FindPrevious()
+    {
+        if (!FindBar.IsOpen)
+        {
+            ShowFindBar(false);
+            return;
+        }
+
+        FindBar.SearchPrevious();
+    }
+
+    private void ShowGoToLine()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        (int currentLine, _) = editor.CaretPosition();
+        int maxLine = LineEndings.CountLines(editor.Text) + 1;
+
+        var dialog = new GotoLineWindow(maxLine, currentLine) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            editor.SelectLine(dialog.SelectedLine);
+            editor.FocusEditor();
+            UpdateStatusBar();
+        }
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Insertions
+    // --------------------------------------------------------------------------------------
+
+    private void InsertTimeDate() => ActiveEditor?.InsertAtCaret(TimeStamp.Now());
+
+    private void SearchWithBing()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        string term = editor.SelectedText().Trim();
+        if (term.Length == 0)
+        {
+            StatusBarFlash("Select the text to search for.");
+            return;
+        }
+
+        OpenBrowser($"https://www.bing.com/search?q={Uri.EscapeDataString(term)}");
+    }
+
+    private void DefineWithBing()
+    {
+        string term = ActiveEditor?.SelectedText().Trim() ?? string.Empty;
+        if (term.Length == 0)
+        {
+            StatusBarFlash("Select a word to define.");
+            return;
+        }
+
+        OpenBrowser($"https://www.bing.com/search?q=define+{Uri.EscapeDataString(term)}");
+    }
+
+    private static void OpenBrowser(string uri)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show($"QuaziNote could not open the browser.\n\n{error.Message}", AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Markdown
+    // --------------------------------------------------------------------------------------
+
+    private void ApplyWrap(string marker)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.Wrap(editor.CurrentEdit(), marker));
+        }
+    }
+
+    private void ApplyLinePrefix(string prefix)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.ToggleLinePrefix(editor.CurrentEdit(), prefix));
+        }
+    }
+
+    private void ApplyNumberedList()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.NumberedList(editor.CurrentEdit()));
+        }
+    }
+
+    private void InsertLink()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        string label = editor.SelectedText().Trim();
+        var prompt = new InputPromptWindow("Insert link", "Web address (https://...)", "https://") { Owner = this };
+        if (prompt.ShowDialog() != true || prompt.Value.Length == 0)
+        {
+            return;
+        }
+
+        if (label.Length > 0)
+        {
+            // Keep the selected words as the link text: MarkdownFormatter.Link uses it when it is selected.
+            editor.ApplyEdit(MarkdownFormatter.Link(editor.CurrentEdit(), prompt.Value));
+            return;
+        }
+
+        editor.ApplyEdit(MarkdownFormatter.Link(new TextEdit(prompt.Value, 0, prompt.Value.Length), prompt.Value));
+    }
+
+    private void InsertImage()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        var prompt = new InputPromptWindow("Insert image", "Image address (https://...)", "https://") { Owner = this };
+        if (prompt.ShowDialog() != true || prompt.Value.Length == 0)
+        {
+            return;
+        }
+
+        TextEdit doc = editor.CurrentEdit();
+        int selectionEnd = doc.SelectionStart + doc.SelectionLength;
+        string alt = doc.Text.Substring(doc.SelectionStart, doc.SelectionLength);
+        if (alt.Length == 0)
+        {
+            alt = "image";
+        }
+
+        string markdown = $"![{alt}]({prompt.Value})";
+        editor.ApplyEdit(new TextEdit(doc.Text[..doc.SelectionStart] + markdown + doc.Text[selectionEnd..], doc.SelectionStart + markdown.Length, 0));
+    }
+
+    private void InsertTable()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.Table(editor.CurrentEdit()));
+        }
+    }
+
+    private void InsertCodeBlock()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.CodeBlock(editor.CurrentEdit()));
+        }
+    }
+
+    private void ClearMarkdownFormatting()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.ApplyEdit(MarkdownFormatter.ClearFormatting(editor.CurrentEdit()));
+        }
+    }
+
+    private void ToggleMarkdown()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        editor.Markdown = !editor.Markdown;
+        UpdateMarkdownToolbarVisibility();
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Zoom, word wrap, status bar
+    // --------------------------------------------------------------------------------------
+
+    private void ZoomBy(double delta) => SetZoom((ActiveEditor?.Zoom ?? 1.0) + delta);
+
+    private void SetZoom(double factor)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        editor.Zoom = factor;
+        UpdateStatusBar();
+    }
+
+    private void ToggleWordWrap()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is not null)
+        {
+            editor.WordWrap = !editor.WordWrap;
+        }
+
+        _settings.WordWrap = editor?.WordWrap ?? !_settings.WordWrap;
+        App.SaveSettings();
+        SyncCheckableMenuItems();
+    }
+
+    private void ToggleStatusBar()
+    {
+        _settings.ShowStatusBar = !_settings.ShowStatusBar;
+        App.SaveSettings();
+        UpdateStatusBar();
+        SyncCheckableMenuItems();
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Font
+    // --------------------------------------------------------------------------------------
+
+    private void ShowFontDialog()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        var current = new FontChoice(editor.FontFamilyName, editor.FontStyleDisplay(), editor.FontSizePoints);
+        var dialog = new FontSettingsWindow(current) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        FontChoice choice = dialog.Choice;
+        foreach (TabItem item in Tabs.Items.OfType<TabItem>())
+        {
+            if (item.Content is EditorView other)
+            {
+                other.FontFamilyName = choice.Family;
+                other.FontSizePoints = choice.SizePoints;
+                other.SetStyle(choice.Bold, choice.Italic);
+            }
+        }
+
+        _settings.FontFamily = choice.Family;
+        _settings.FontSize = choice.SizePoints;
+        App.SaveSettings();
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Theme and rendering
+    // --------------------------------------------------------------------------------------
+
+    private void SetTheme(AppTheme theme)
+    {
+        _settings.ThemeKind = theme;
+        App.SaveSettings();
+        App.ApplyTheme();
+
+        WindowTheme.ApplyTitleBar(this, App.TitleBarShouldBeDark());
+        SyncCheckableMenuItems();
+    }
+
+    private void SetRenderMode(string mode)
+    {
+        _settings.RenderMode = mode;
+        App.SaveSettings();
+        SyncCheckableMenuItems();
+        StatusBarFlash($"Rendering set to {mode}. Restart QuaziNote to apply it.");
+    }
+
+    private void ShowDiagnostics() => new DiagnosticsWindow(this) { Owner = this }.ShowDialog();
+
+    // --------------------------------------------------------------------------------------
+    // Printing
+    // --------------------------------------------------------------------------------------
+
+    private void ShowPageSetup()
+    {
+        var dialog = new PageSetupWindow(_pageSetup) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            _pageSetup = dialog.Result;
+        }
+    }
+
+    private void PrintActive()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PrintService.PrintInteractively(
+                this,
+                LineEndings.Convert(editor.Text, LineEnding.Windows),
+                new System.Windows.Media.FontFamily(editor.FontFamilyName),
+                editor.FontSizePoints * EditorView.PointsToDip,
+                _pageSetup,
+                editor.FontBold,
+                editor.FontItalic);
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(this, $"Cannot print.\n\n{error.Message}", AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+}

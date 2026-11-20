@@ -1,0 +1,15 @@
+<Window x:Class="QuaziNote.Dialogs.GotoLineWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Go to line" Width="300" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Window.Background}">
+    <StackPanel Margin="14">
+        <TextBlock x:Name="PromptText" Text="Enter a line number (1 - 1)" Margin="0,0,0,6" />
+        <TextBox x:Name="LineBox" Height="26" VerticalContentAlignment="Center" PreviewKeyDown="OnKeyDown" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="OkButton" Content="Go to" MinWidth="76" IsDefault="True" Click="OnOk" />
+            <Button Content="Cancel" MinWidth="76" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

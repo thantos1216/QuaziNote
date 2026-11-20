@@ -1,0 +1,54 @@
+<Window x:Class="QuaziNote.Dialogs.PageSetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Page setup" Width="380" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Window.Background}">
+    <StackPanel Margin="14">
+        <GroupBox Header="Orientation" Padding="8">
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <RadioButton x:Name="PortraitButton" Content="Portrait" IsChecked="True" />
+                <RadioButton x:Name="LandscapeButton" Content="Landscape" Margin="16,0,0,0" />
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="Paper" Padding="8" Margin="0,10,0,0">
+            <ComboBox x:Name="PaperCombo" Margin="0,4,0,0" HorizontalAlignment="Stretch" />
+        </GroupBox>
+
+        <GroupBox Header="Margins (millimetres)" Padding="8" Margin="0,10,0,0">
+            <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,6,6">
+                    <TextBlock Text="Left" Style="{StaticResource Text.Caption}" />
+                    <TextBox x:Name="LeftBox" Height="26" VerticalContentAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,6">
+                    <TextBlock Text="Top" Style="{StaticResource Text.Caption}" />
+                    <TextBox x:Name="TopBox" Height="26" VerticalContentAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,6,0">
+                    <TextBlock Text="Right" Style="{StaticResource Text.Caption}" />
+                    <TextBox x:Name="RightBox" Height="26" VerticalContentAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1">
+                    <TextBlock Text="Bottom" Style="{StaticResource Text.Caption}" />
+                    <TextBox x:Name="BottomBox" Height="26" VerticalContentAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="OK" MinWidth="76" IsDefault="True" Click="OnOk" />
+            <Button Content="Cancel" MinWidth="76" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>
