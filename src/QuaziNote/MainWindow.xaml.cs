@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -136,6 +137,11 @@ public partial class MainWindow : Window
         chrome.Title.ToolTip = editor.FilePath ?? "Untitled";
         chrome.Dirty.Visibility = editor.IsDirty ? Visibility.Visible : Visibility.Collapsed;
         chrome.Close.IsEnabled = true;
+
+        // The header is a panel of TextBlocks, so UIA would otherwise report the TabItem's type
+        // name; give the tab and its close button readable automation names instead.
+        AutomationProperties.SetName(item, editor.IsDirty ? $"{name}, unsaved changes" : name);
+        AutomationProperties.SetName(chrome.Close, $"Close {name}");
 
         UpdateWindowTitle();
     }

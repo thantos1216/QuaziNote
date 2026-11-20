@@ -63,7 +63,11 @@ public sealed class AppSettings
         set => RenderMode = value.ToString();
     }
 
+    // Convenience projections of the label strings; not part of the persisted format.
+    [JsonIgnore]
     public EncodingKind EncodingKind => EncodingLabels.Parse(DefaultEncoding);
+
+    [JsonIgnore]
     public LineEnding LineEndingKind => LineEndings.Parse(DefaultLineEnding);
 
     public void PushRecent(string path)
