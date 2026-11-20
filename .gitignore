@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+build/
+*.user
+.vs/
+
+# Reverse-engineering scratch: binaries, dumps and raw evidence stays out of the repo
+.research/
+
+# Installer artefacts
+installer/Output/
+
+# Save-file journal written by the app itself
+*.tmp-quazinote
