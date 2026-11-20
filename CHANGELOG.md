@@ -1,5 +1,34 @@
 # Release notes
 
+## 1.2.0
+
+### New
+
+- **Formatted page view.** View → Open formatted page view (Ctrl+Alt+P) shows the document the
+  way a word processor does: a grey desk, a sheet of letter-size paper in the middle with real
+  one-inch margins and a soft shadow, and your markdown typeset on it — headings sized and
+  ruled, lists with proper sub-lists, quotes, tables and code blocks. It is a reading view:
+  the text you write stays the only copy, and Escape or *Edit source* puts the tab back into
+  whichever style it was in. Zoom (Ctrl+Plus / Ctrl+Minus) scales the paper and the type
+  together, so the line breaks you see are the ones the page would make.
+- **Fourth editor style.** View → Editor style now offers *Formatted page* next to Notepad
+  style, Markdown style and Split screen. It is remembered per tab like the others, and a tab
+  opened in page view comes back in page view.
+
+### Fixed
+
+- Indented sub-lists in the markdown preview now render as sub-lists instead of sitting at the
+  same level as their parent, in both the split preview and the page view.
+
+### Notes
+
+- Nothing to change on your side. Settings from 1.0.0 and 1.1.0 load unchanged; a tab's page
+  view is stored with its other per-tab settings.
+- In page view the caret and find/replace highlighting are not shown, since the pane is a
+  rendered document rather than the editor; switch back with Escape to edit or search.
+- Page view is a presentation of the markdown, not a document format: nothing about saving
+  changes, and a page-view tab still saves as `.md`.
+
 ## 1.1.0
 
 ### New

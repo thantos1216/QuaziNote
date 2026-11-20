@@ -29,6 +29,9 @@ public sealed class MarkdownBlock
     /// <summary>Raw text of each list item.</summary>
     public List<string> Items { get; init; } = [];
 
+    /// <summary>Nesting level of each list item, parallel to <see cref="Items"/>; 0 is the outermost.</summary>
+    public List<int> Depths { get; init; } = [];
+
     /// <summary>Table header cells.</summary>
     public List<string> Headers { get; init; } = [];
 
@@ -60,8 +63,8 @@ public static class MarkdownParser
     private static readonly Regex HeadingPattern = new(@"^(#{1,6})\s+(.*?)\s*#*\s*$", RegexOptions.CultureInvariant);
     private static readonly Regex RulePattern = new(@"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$", RegexOptions.CultureInvariant);
     private static readonly Regex QuotePattern = new(@"^\s*>\s?(.*)$", RegexOptions.CultureInvariant);
-    private static readonly Regex BulletPattern = new(@"^\s*[-*+]\s+(.*)$", RegexOptions.CultureInvariant);
-    private static readonly Regex OrderedPattern = new(@"^\s*\d+[.)]\s+(.*)$", RegexOptions.CultureInvariant);
+    private static readonly Regex BulletPattern = new(@"^(\s*)[-*+]\s+(.*)$", RegexOptions.CultureInvariant);
+    private static readonly Regex OrderedPattern = new(@"^(\s*)\d+[.)]\s+(.*)$", RegexOptions.CultureInvariant);
     private static readonly Regex FencePattern = new(@"^\s*(?:```|~~~)\s*([A-Za-z0-9_+-]*)\s*$", RegexOptions.CultureInvariant);
     private static readonly Regex TableDividerPattern = new(@"^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)*\|?\s*$", RegexOptions.CultureInvariant);
 
@@ -147,16 +150,16 @@ public static class MarkdownParser
 
             if (BulletPattern.IsMatch(line))
             {
-                (List<string> items, int next) = CollectList(lines, i, BulletPattern);
-                blocks.Add(new MarkdownBlock { Kind = MarkdownBlockKind.BulletList, Items = items });
+                (List<string> items, List<int> depths, int next) = CollectList(lines, i, BulletPattern);
+                blocks.Add(new MarkdownBlock { Kind = MarkdownBlockKind.BulletList, Items = items, Depths = depths });
                 i = next;
                 continue;
             }
 
             if (OrderedPattern.IsMatch(line))
             {
-                (List<string> items, int next) = CollectList(lines, i, OrderedPattern);
-                blocks.Add(new MarkdownBlock { Kind = MarkdownBlockKind.NumberedList, Items = items });
+                (List<string> items, List<int> depths, int next) = CollectList(lines, i, OrderedPattern);
+                blocks.Add(new MarkdownBlock { Kind = MarkdownBlockKind.NumberedList, Items = items, Depths = depths });
                 i = next;
                 continue;
             }
@@ -298,9 +301,10 @@ public static class MarkdownParser
         return runs;
     }
 
-    private static (List<string> Items, int Next) CollectList(string[] lines, int start, Regex pattern)
+    private static (List<string> Items, List<int> Depths, int Next) CollectList(string[] lines, int start, Regex pattern)
     {
         List<string> items = [];
+        List<int> depths = [];
         int i = start;
         while (i < lines.Length)
         {
@@ -310,11 +314,15 @@ public static class MarkdownParser
                 break;
             }
 
-            items.Add(match.Groups[1].Value);
+            items.Add(match.Groups[2].Value);
+
+            // Two spaces of indentation read as one nesting level, the common markdown style.
+            int leading = match.Groups[1].Value.Replace('\t', ' ').Length;
+            depths.Add(leading >= 2 ? Math.Min(4, leading / 2) : 0);
             i++;
         }
 
-        return (items, i);
+        return (items, depths, i);
     }
 
     private static List<string> Cells(string line)

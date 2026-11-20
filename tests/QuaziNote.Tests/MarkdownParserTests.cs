@@ -55,6 +55,25 @@ public class MarkdownParserTests
     }
 
     [Fact]
+    public void Indented_list_items_record_their_depth()
+    {
+        List<MarkdownBlock> blocks = MarkdownParser.Parse("- one\n  - two\n    - three\n- four");
+
+        Assert.Single(blocks);
+        Assert.Equal(new[] { "one", "two", "three", "four" }, blocks[0].Items);
+        Assert.Equal(new[] { 0, 1, 2, 0 }, blocks[0].Depths);
+    }
+
+    [Fact]
+    public void Ordered_lists_record_depth_the_same_way()
+    {
+        List<MarkdownBlock> blocks = MarkdownParser.Parse("1. one\n   1. two");
+
+        Assert.Equal(new[] { "one", "two" }, blocks[0].Items);
+        Assert.Equal(new[] { 0, 1 }, blocks[0].Depths);
+    }
+
+    [Fact]
     public void Fenced_code_keeps_its_lines_verbatim()
     {
         List<MarkdownBlock> blocks = MarkdownParser.Parse("```csharp\nvar x = 1;\n// not a heading\n```");

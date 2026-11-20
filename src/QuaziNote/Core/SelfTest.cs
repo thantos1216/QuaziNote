@@ -143,9 +143,22 @@ public static class SelfTest
         Check("mode keys roundtrip", EditorModes.Key(EditorMode.Split) == "split" && EditorModes.Parse("SPLIT") == EditorMode.Split);
         Check("mode legacy flag", EditorModes.FromLegacyFlag(true) == EditorMode.Markdown);
         Check("mode split toggle", EditorModes.ToggleSplit(EditorMode.Notepad) == EditorMode.Split && EditorModes.ToggleSplit(EditorMode.Split) == EditorMode.Markdown);
-        Check("mode toolbar hidden only in notepad", !EditorModes.ShowsMarkdownTools(EditorMode.Notepad) && EditorModes.ShowsMarkdownTools(EditorMode.Split));
+        Check("mode page key roundtrip", EditorModes.Key(EditorMode.Page) == "page" && EditorModes.Parse("PAGE") == EditorMode.Page);
+        Check(
+            "mode page returns to earlier style",
+            EditorModes.TogglePage(EditorMode.Markdown, EditorMode.Markdown) == EditorMode.Page
+            && EditorModes.TogglePage(EditorMode.Page, EditorMode.Markdown) == EditorMode.Markdown
+            && EditorModes.TogglePage(EditorMode.Page, EditorMode.Page) == EditorMode.Markdown);
+        Check(
+            "mode toolbar hidden in notepad and page",
+            !EditorModes.ShowsMarkdownTools(EditorMode.Notepad)
+            && !EditorModes.ShowsMarkdownTools(EditorMode.Page)
+            && EditorModes.ShowsMarkdownTools(EditorMode.Markdown)
+            && EditorModes.ShowsMarkdownTools(EditorMode.Split));
+        Check("page sheet is letter paper", Controls.EditorView.PageWidthDip == 816 && Controls.EditorView.PageHeightDip == 1056 && Controls.EditorView.PageMarginDip == 96);
         Check("session mode wins over flag", new TabSession { Mode = "split", Markdown = false }.ResolveMode() == EditorMode.Split);
-        Check("save extension follows style", FileService.ExtensionFor(EditorMode.Notepad) == ".txt" && FileService.ExtensionFor(EditorMode.Markdown) == ".md");
+        Check("session page mode wins over flag", new TabSession { Mode = "page", Markdown = true }.ResolveMode() == EditorMode.Page);
+        Check("save extension follows style", FileService.ExtensionFor(EditorMode.Notepad) == ".txt" && FileService.ExtensionFor(EditorMode.Markdown) == ".md" && FileService.ExtensionFor(EditorMode.Page) == ".md");
         Check("open filter offers markdown", FileService.TextFilter.Contains("Markdown documents (*.md)|*.md", StringComparison.Ordinal));
 
         Check("search default google", WebSearchEngines.Find("no-such-engine").Label == "Google");
@@ -161,6 +174,10 @@ public static class SelfTest
             md[1].Kind == MarkdownBlockKind.BulletList && md[1].Items.Count == 2
             && md[2].Kind == MarkdownBlockKind.Code && md[2].Text == "code"
             && md[3].Kind == MarkdownBlockKind.Table && md[3].Rows.Count == 1);
+        List<MarkdownBlock> nested = MarkdownParser.Parse("- a\n  - b\n- c");
+        Check(
+            "markdown nested lists",
+            nested.Count == 1 && nested[0].Depths.Count == 3 && nested[0].Depths[1] == 1 && nested[0].Depths[2] == 0);
         List<MarkdownInline> runs = MarkdownParser.ParseInlines("**b** `c` [t](https://x)");
         Check(
             "markdown inlines",
@@ -182,6 +199,23 @@ public static class SelfTest
         }
 
         Check("markdown preview builds a document", PreviewBuilds());
+
+        static bool PageDocumentBuilds()
+        {
+            try
+            {
+                System.Windows.Documents.FlowDocument document = Controls.MarkdownRenderer.Render("# T\n\nBody **text**", 14, "Calibri");
+                document.ColumnWidth = Controls.EditorView.PageWidthDip - (2 * Controls.EditorView.PageMarginDip);
+
+                return document.Blocks.Count >= 2 && document.FontFamily.Source == "Calibri" && document.ColumnWidth == 624;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        Check("markdown page builds a typeset document", PageDocumentBuilds());
 
         // --- Command line ------------------------------------------------------
         var opts = CommandLine.Parse(["/pt", "HP LaserJet", "C:\\tmp\\a.txt"]);

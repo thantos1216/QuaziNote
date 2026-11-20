@@ -6,7 +6,8 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="EditorColumn" Width="*" MinWidth="120" />
             <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
-            <ColumnDefinition x:Name="PreviewColumn" Width="0" MinWidth="120" />
+            <ColumnDefinition x:Name="PreviewColumn" Width="0" MinWidth="0" />
+            <ColumnDefinition x:Name="PageColumn" Width="0" MinWidth="0" />
         </Grid.ColumnDefinitions>
 
         <TextBox x:Name="Editor"
@@ -64,6 +65,74 @@
                                       Background="{DynamicResource Brush.Editor.Background}"
                                       UseLayoutRounding="True"
                                       AutomationProperties.Name="Markdown preview" />
+        </Border>
+
+        <!-- The formatted page view fills the window: the rendered markdown on a sheet of paper with
+             one inch margins, laid out on a grey canvas the way a word processor shows a document.
+             The sheet itself never scrolls, so the whole document is one continuous page. -->
+        <Border x:Name="PageHost"
+                Grid.Column="3"
+                Background="{DynamicResource Brush.Page.Canvas}"
+                Focusable="True"
+                PreviewKeyDown="OnPageHostPreviewKeyDown"
+                Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource Brush.TabStrip.Background}"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,6">
+                    <Grid>
+                        <TextBlock x:Name="PageHint"
+                                   Text="Formatted view, read only"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="EditSourceButton"
+                                Content="Edit source"
+                                Padding="10,3"
+                                HorizontalAlignment="Right"
+                                Click="OnEditSourceClicked"
+                                AutomationProperties.Name="Edit markdown source" />
+                    </Grid>
+                </Border>
+
+                <ScrollViewer x:Name="PageScroller"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Auto"
+                              Padding="0,18,0,18"
+                              UseLayoutRounding="True"
+                              AutomationProperties.Name="Formatted page view">
+                    <Grid x:Name="PageFrame"
+                          HorizontalAlignment="Center">
+                        <!-- The shadow sits behind the sheet so the text itself is never resampled. -->
+                        <Border x:Name="PageShadow"
+                                Background="{DynamicResource Brush.Page.Sheet}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16"
+                                                  ShadowDepth="2"
+                                                  Direction="270"
+                                                  Opacity="0.35"
+                                                  Color="#FF000000" />
+                            </Border.Effect>
+                        </Border>
+                        <Border x:Name="PageSheet"
+                                Width="816"
+                                MinHeight="1056"
+                                Padding="96"
+                                Background="{DynamicResource Brush.Page.Sheet}"
+                                BorderBrush="{DynamicResource Brush.Page.Edge}"
+                                BorderThickness="1">
+                            <FlowDocumentScrollViewer x:Name="PageView"
+                                                      IsToolBarVisible="False"
+                                                      VerticalScrollBarVisibility="Disabled"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      Background="Transparent"
+                                                      UseLayoutRounding="True"
+                                                      AutomationProperties.Name="Formatted markdown page" />
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>

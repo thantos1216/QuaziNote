@@ -17,6 +17,9 @@
     <Color x:Key="Color.Menu.Background">#FFFFFFFF</Color>
     <Color x:Key="Color.Menu.Border">#FFC8C8C8</Color>
     <Color x:Key="Color.Text.Disabled">#FFA6A6A6</Color>
+    <Color x:Key="Color.Page.Canvas">#FFE6E6E6</Color>
+    <Color x:Key="Color.Page.Sheet">#FFFFFFFF</Color>
+    <Color x:Key="Color.Page.Edge">#FFCBCBCB</Color>
 
     <SolidColorBrush x:Key="Brush.Window.Background" Color="{StaticResource Color.Window.Background}" />
     <SolidColorBrush x:Key="Brush.Editor.Background" Color="{StaticResource Color.Editor.Background}" />
@@ -34,6 +37,9 @@
     <SolidColorBrush x:Key="Brush.Menu.Border" Color="{StaticResource Color.Menu.Border}" />
     <SolidColorBrush x:Key="Brush.Text.Disabled" Color="{StaticResource Color.Text.Disabled}" />
     <SolidColorBrush x:Key="Brush.Menu.Hover" Color="{StaticResource Color.Hover}" />
+    <SolidColorBrush x:Key="Brush.Page.Canvas" Color="{StaticResource Color.Page.Canvas}" />
+    <SolidColorBrush x:Key="Brush.Page.Sheet" Color="{StaticResource Color.Page.Sheet}" />
+    <SolidColorBrush x:Key="Brush.Page.Edge" Color="{StaticResource Color.Page.Edge}" />
 
     <FontFamily x:Key="Font.Icon">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 

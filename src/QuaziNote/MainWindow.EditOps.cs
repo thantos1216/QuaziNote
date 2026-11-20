@@ -279,7 +279,23 @@ public partial class MainWindow
 
         editor.Mode = mode;
         UpdateMarkdownToolbarVisibility();
-        StatusBarFlash($"View: {EditorModes.Label(mode)}.");
+        string hint = mode == EditorMode.Page ? " Escape, or Edit source, returns to the text." : string.Empty;
+        StatusBarFlash($"View: {EditorModes.Label(mode)}.{hint}");
+    }
+
+    /// <summary>
+    /// Ctrl+Alt+P shows the rendered markdown as a full window page. The view borrows the window, so
+    /// leaving it returns to whichever style the tab was using.
+    /// </summary>
+    private void TogglePageView()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        SetEditorMode(EditorModes.TogglePage(editor.Mode, editor.PageReturnMode));
     }
 
     // --------------------------------------------------------------------------------------

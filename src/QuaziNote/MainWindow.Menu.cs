@@ -11,6 +11,8 @@ public partial class MainWindow
     private MenuItem? _statusBarItem;
     private MenuItem? _wordWrapItem;
     private MenuItem? _splitViewItem;
+
+    private MenuItem? _pageViewItem;
     private MenuItem? _clearFormattingItem;
     private MenuItem? _searchItem;
     private MenuItem? _defineItem;
@@ -122,8 +124,12 @@ public partial class MainWindow
         _splitViewItem.IsCheckable = true;
         view.Items.Add(_splitViewItem);
 
+        _pageViewItem = Item("Open _formatted page view", "Ctrl+Alt+P", TogglePageView);
+        _pageViewItem.IsCheckable = true;
+        view.Items.Add(_pageViewItem);
+
         var style = new MenuItem { Header = "_Editor style" };
-        foreach (EditorMode mode in new[] { EditorMode.Notepad, EditorMode.Markdown, EditorMode.Split })
+        foreach (EditorMode mode in new[] { EditorMode.Notepad, EditorMode.Markdown, EditorMode.Split, EditorMode.Page })
         {
             EditorMode captured = mode;
             var item = new MenuItem { Header = EditorModes.Label(captured), IsCheckable = true };
@@ -253,6 +259,11 @@ public partial class MainWindow
         if (_splitViewItem is not null)
         {
             _splitViewItem.IsChecked = editor?.IsSplit == true;
+        }
+
+        if (_pageViewItem is not null)
+        {
+            _pageViewItem.IsChecked = editor?.IsPage == true;
         }
 
         foreach ((EditorMode mode, MenuItem item) in _modeItems)

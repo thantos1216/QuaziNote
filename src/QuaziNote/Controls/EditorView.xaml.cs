@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 
 namespace QuaziNote.Controls;
@@ -28,7 +29,8 @@ public partial class EditorView : UserControl
 
     private EditorMode _mode = EditorMode.Notepad;
 
-    /// <summary>How the tab shows its text: plain notepad, markdown source, or source with a live preview.</summary>
+    /// <summary>How the tab shows its text: plain notepad, markdown source, source beside a live preview,
+    /// or the rendered markdown filling the window as a sheet of paper.</summary>
     public EditorMode Mode
     {
         get => _mode;
@@ -39,6 +41,11 @@ public partial class EditorView : UserControl
                 return;
             }
 
+            if (value == EditorMode.Page && _mode != EditorMode.Page)
+            {
+                PageReturnMode = _mode;
+            }
+
             _mode = value;
             ApplyModeLayout();
             StateChanged?.Invoke(this, EventArgs.Empty);
@@ -47,11 +54,28 @@ public partial class EditorView : UserControl
 
     public bool IsSplit => _mode == EditorMode.Split;
 
-    /// <summary>Typing rebuilds the preview; the timer coalesces bursts of keystrokes into one rebuild.</summary>
+    public bool IsPage => _mode == EditorMode.Page;
+
+    /// <summary>The style the tab used before the formatted page view borrowed the window.</summary>
+    public EditorMode PageReturnMode { get; private set; } = EditorMode.Markdown;
+
+    /// <summary>A tab that is showing the formatted page can be asked to go back to its source.</summary>
+    public event EventHandler? EditSourceRequested;
+
+    /// <summary>Sheet geometry in DIPs at 100%: US Letter paper with one inch margins.</summary>
+    public const double PageWidthDip = 816;
+
+    public const double PageHeightDip = 1056;
+
+    public const double PageMarginDip = 96;
+
+    /// <summary>Typing rebuilds the rendered markdown; the timer coalesces bursts of keystrokes into one rebuild.</summary>
     private readonly System.Windows.Threading.DispatcherTimer _previewTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(220),
     };
+
+    private readonly System.Windows.Media.ScaleTransform _pageScale = new();
 
     public bool IsOverwrite { get; set; }
 
@@ -64,6 +88,8 @@ public partial class EditorView : UserControl
         {
             _zoom = Math.Clamp(value, 0.2, 5.0);
             Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
+            _pageScale.ScaleX = _zoom;
+            _pageScale.ScaleY = _zoom;
             SchedulePreviewRefresh();
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -141,6 +167,9 @@ public partial class EditorView : UserControl
     {
         InitializeComponent();
         Editor.UndoLimit = 5000;
+
+        // Page zoom scales the sheet itself, so the paper, its margins and the text grow together.
+        PageFrame.LayoutTransform = _pageScale;
         _previewTimer.Tick += (_, _) =>
         {
             _previewTimer.Stop();
@@ -430,18 +459,41 @@ public partial class EditorView : UserControl
     private void ApplyModeLayout()
     {
         bool split = IsSplit;
+        bool page = IsPage;
+
+        // A collapsed column still keeps its minimum width, so the styles that do not use a column
+        // release it instead of relying on Visibility alone.
+        EditorColumn.MinWidth = page ? 0 : 120;
+        EditorColumn.Width = page ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        Editor.Visibility = page ? Visibility.Collapsed : Visibility.Visible;
+
         Splitter.Visibility = split ? Visibility.Visible : Visibility.Collapsed;
         PreviewHost.Visibility = split ? Visibility.Visible : Visibility.Collapsed;
+        PreviewColumn.MinWidth = split ? 120 : 0;
         PreviewColumn.Width = split ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        if (split)
+
+        PageHost.Visibility = page ? Visibility.Visible : Visibility.Collapsed;
+        PageColumn.Width = page ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+
+        if (split || page)
         {
             RenderPreview();
+        }
+
+        if (page)
+        {
+            // The scroller takes the caret so the arrow and page keys move through the document.
+            PageScroller.Focus();
+        }
+        else
+        {
+            Editor.Focus();
         }
     }
 
     private void SchedulePreviewRefresh()
     {
-        if (!IsSplit)
+        if (!IsSplit && !IsPage)
         {
             return;
         }
@@ -450,17 +502,41 @@ public partial class EditorView : UserControl
         _previewTimer.Start();
     }
 
-    /// <summary>Rebuild the preview document. Colours come from theme resources, so a theme change
+    /// <summary>Rebuild the rendered markdown. Colours come from theme resources, so a theme change
     /// needs no rebuild; only the text, the font size and the zoom do.</summary>
     private void RenderPreview()
     {
-        if (!IsSplit)
+        if (IsSplit)
         {
-            return;
+            double size = Math.Round(_fontSizePoints * PointsToDip * _zoom);
+            Preview.FontSize = size;
+            Preview.Document = MarkdownRenderer.Render(Editor.Text, size);
         }
 
-        double size = Math.Round(_fontSizePoints * PointsToDip * _zoom);
-        Preview.FontSize = size;
-        Preview.Document = MarkdownRenderer.Render(Editor.Text, size);
+        if (IsPage)
+        {
+            // The sheet itself is scaled by a layout transform, so the document always lays out at the
+            // unzoomed size and keeps the same line breaks at every zoom level.
+            double size = Math.Round(_fontSizePoints * PointsToDip);
+            FlowDocument document = MarkdownRenderer.Render(Editor.Text, size, PageFont);
+            document.ColumnWidth = PageWidthDip - (2 * PageMarginDip);
+            PageView.Document = document;
+        }
     }
+
+    /// <summary>The page view reads like a document, so it uses a proportional font, not the editor's.</summary>
+    private const string PageFont = "Calibri";
+
+    private void OnEditSourceClicked(object sender, RoutedEventArgs e) => RequestSourceView();
+
+    private void OnPageHostPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            RequestSourceView();
+            e.Handled = true;
+        }
+    }
+
+    private void RequestSourceView() => EditSourceRequested?.Invoke(this, EventArgs.Empty);
 }

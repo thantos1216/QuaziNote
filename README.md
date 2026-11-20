@@ -36,9 +36,10 @@ all, time/date, font, plus *Search with &lt;engine&gt;* (Ctrl+Shift+B) and *Defi
 &lt;engine&gt;* for the current selection.
 
 **View** — zoom in/out/reset (Ctrl+wheel too), status bar, word wrap, open split markdown
-view (Ctrl+Shift+M) and the **Editor style** submenu: *Notepad style* (plain text, no
-markdown toolbar), *Markdown style* (markdown toolbar, single pane) and *Split screen*
-(editor beside a live rendered markdown preview). The style is stored per tab.
+view (Ctrl+Shift+M), open formatted page view (Ctrl+Alt+P) and the **Editor style** submenu:
+*Notepad style* (plain text, no markdown toolbar), *Markdown style* (markdown toolbar, single
+pane), *Split screen* (editor beside a live rendered markdown preview) and *Formatted page*
+(a read-only document laid out like a page of paper). The style is stored per tab.
 Markdown style adds bold, italic, strikethrough, inline code, headings, quotes, bullet and
 numbered lists, links, images, tables, code blocks and clear formatting.
 
@@ -46,11 +47,20 @@ numbered lists, links, images, tables, code blocks and clear formatting.
 Bing, Brave, Startpage, Mojeek — the Edit menu labels follow the choice), rendering mode and
 rendering diagnostics.
 
-**Markdown preview** — the split pane renders headings, emphasis, inline code, links, lists,
-task items, quotes, fenced code, rules and tables through a small WPF-free parser
-(`Core/MarkdownParser.cs`) plus `Controls/MarkdownRenderer.cs`, debounced at 220 ms. Link
-URLs are restricted to `http`/`https` (and `mailto:` for links), so a document cannot hand a
-`javascript:` or local path to the shell; images are named, never fetched.
+**Markdown preview** — the split pane renders headings, emphasis, inline code, links, lists
+(including indented sub-lists), task items, quotes, fenced code, rules and tables through a
+small WPF-free parser (`Core/MarkdownParser.cs`) plus `Controls/MarkdownRenderer.cs`,
+debounced at 220 ms. Link URLs are restricted to `http`/`https` (and `mailto:` for links), so
+a document cannot hand a `javascript:` or local path to the shell; images are named, never
+fetched.
+
+**Formatted page view** — Ctrl+Alt+P turns the tab into a Word-style reading surface: a grey
+canvas with a centred sheet the size of US Letter at 96 dpi (8.5 × 11 in), one-inch margins, a
+soft drop shadow and the markdown typeset in Calibri, headings scaled and rules drawn. The
+sheet, its margins and the text all scale together with zoom, and the document lays out on the
+page before scaling, so what you see is where the lines would break on paper. It is read-only:
+the markdown buffer stays the single source of truth, and Escape or the *Edit source* button
+returns the tab to the style it had before. Indentation and formatting live only in the text.
 
 **Format-equivalent** — word wrap, font, and the encoding/line-ending controls that live on
 the status bar: `UTF-8`, `UTF-8 BOM`, `Unicode` (UTF-16 LE), `Unicode Big Endian`, `ANSI`,
@@ -79,7 +89,7 @@ These are intentional departures from the reference app, so do not treat them as
 | Theme, render mode | under Settings | theme in View / system |
 | Selection search | configurable engine (Google by default) | Bing |
 | Save As types | adds `Markdown document (*.md)` | text and all files |
-| Editor styles | Notepad / Markdown / Split preview | plain and markdown tabs |
+| Editor styles | Notepad / Markdown / Split preview / Formatted page | plain and markdown tabs |
 
 ## Building
 
@@ -95,7 +105,7 @@ dotnet run   --project src\QuaziNote\QuaziNote.csproj
 Two layers, both runnable without a desktop session:
 
 ```
-dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 210 xUnit tests
+dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 217 xUnit tests
 src\QuaziNote\bin\Debug\net10.0-windows\QuaziNote.exe --self-test
 ```
 
@@ -104,7 +114,7 @@ byte-exact writing, line-ending round trips, find/replace with wrap-around, mark
 commands and the markdown block/inline parser, editor-style persistence, the search-engine
 catalog and its URLs, caret and status-bar metrics, command-line parsing, settings
 persistence and print pagination. `--self-test` runs the same invariants inside the shipped
-binary (84 checks) so a released build can be validated on a machine that has no test
+binary (90 checks) so a released build can be validated on a machine that has no test
 tooling.
 
 Interactive checks drive the real window through UI Automation — tabs, editor text,
@@ -152,7 +162,7 @@ quazinote -v, --version     print the version
 
 `%APPDATA%\QuaziNote\settings.json` — theme, font, zoom, encoding and line-ending defaults,
 word wrap, status bar, render mode, `SearchEngine`, recent files and the open-tab session
-(each tab remembers its `Mode`: `notepad`, `markdown` or `split`; the older boolean
+(each tab remembers its `Mode`: `notepad`, `markdown`, `split` or `page`; the older boolean
 `Markdown` field is still written and still understood). Writes are atomic (temp file then
 move), so an interrupted save cannot leave a half-written file.
 Deleting the folder resets the app; uninstalling leaves it alone on purpose.

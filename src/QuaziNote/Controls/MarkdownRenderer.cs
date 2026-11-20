@@ -17,7 +17,7 @@ public static class MarkdownRenderer
 {
     private const string CodeFont = "Consolas";
 
-    public static FlowDocument Render(string text, double baseFontSize)
+    public static FlowDocument Render(string text, double baseFontSize, string? bodyFontFamily = null)
     {
         var document = new FlowDocument
         {
@@ -26,6 +26,13 @@ public static class MarkdownRenderer
             TextAlignment = TextAlignment.Left,
             ColumnWidth = double.PositiveInfinity,
         };
+
+        // The split preview follows the editor's mono font; the page view asks for a proportional one so
+        // the document reads like typeset text instead of source.
+        if (!string.IsNullOrWhiteSpace(bodyFontFamily))
+        {
+            document.FontFamily = new FontFamily(bodyFontFamily);
+        }
 
         document.SetResourceReference(TextElement.ForegroundProperty, "Brush.Text.Primary");
 
@@ -109,16 +116,45 @@ public static class MarkdownRenderer
             case MarkdownBlockKind.BulletList:
             case MarkdownBlockKind.NumberedList:
             {
-                var list = new List
-                {
-                    MarkerStyle = block.Kind == MarkdownBlockKind.BulletList ? TextMarkerStyle.Disc : TextMarkerStyle.Decimal,
-                    Margin = new Thickness(0, 4, 0, 4),
-                };
+                TextMarkerStyle marker = block.Kind == MarkdownBlockKind.BulletList ? TextMarkerStyle.Disc : TextMarkerStyle.Decimal;
+                var list = new List { MarkerStyle = marker, Margin = new Thickness(0, 4, 0, 4) };
 
-                foreach (string item in block.Items)
+                // Indented items become real nested lists, so the bullet moves in with the text.
+                List?[] byDepth = new List?[5];
+                ListItem?[] lastItem = new ListItem?[5];
+                byDepth[0] = list;
+                int previousDepth = 0;
+
+                for (int index = 0; index < block.Items.Count; index++)
                 {
+                    int depth = index < block.Depths.Count ? block.Depths[index] : 0;
+                    depth = Math.Min(depth, previousDepth + 1);
+
+                    // An item only nests when there is an item above it to hang under.
+                    while (depth > 0 && lastItem[depth - 1] is null)
+                    {
+                        depth--;
+                    }
+
+                    if (depth < previousDepth)
+                    {
+                        for (int deeper = depth + 1; deeper < byDepth.Length; deeper++)
+                        {
+                            byDepth[deeper] = null;
+                            lastItem[deeper] = null;
+                        }
+                    }
+
+                    if (byDepth[depth] is null)
+                    {
+                        ListItem parent = lastItem[depth - 1]!;
+                        var nested = new List { MarkerStyle = marker, Margin = new Thickness(0, 1, 0, 1) };
+                        parent.Blocks.Add(nested);
+                        byDepth[depth] = nested;
+                    }
+
                     var paragraph = new Paragraph { Margin = new Thickness(0, 1, 0, 1) };
-                    string body = item;
+                    string body = block.Items[index];
                     string? checkbox = TaskListGlyph(ref body);
                     if (checkbox is not null)
                     {
@@ -126,7 +162,11 @@ public static class MarkdownRenderer
                     }
 
                     AddInlines(paragraph.Inlines, MarkdownParser.ParseInlines(body));
-                    list.ListItems.Add(new ListItem { Blocks = { paragraph } });
+
+                    var item = new ListItem { Blocks = { paragraph } };
+                    byDepth[depth]!.ListItems.Add(item);
+                    lastItem[depth] = item;
+                    previousDepth = depth;
                 }
 
                 return list;

@@ -66,6 +66,9 @@ public partial class MainWindow : Window
 
         editor.StateChanged += OnEditorStateChanged;
         editor.FilesDropped += OnFilesDropped;
+
+        // Escape or the Edit source button inside the page view hands the tab back to its text.
+        editor.EditSourceRequested += (_, _) => SetEditorMode(editor.PageReturnMode);
         return editor;
     }
 
@@ -532,10 +535,16 @@ public partial class MainWindow : Window
                 return;
 
             case ModifierKeys.Control | ModifierKeys.Alt:
-                if (e.Key == Key.S)
+                switch (e.Key)
                 {
-                    SaveAllTabs();
-                    e.Handled = true;
+                    case Key.S:
+                        SaveAllTabs();
+                        e.Handled = true;
+                        return;
+                    case Key.P:
+                        TogglePageView();
+                        e.Handled = true;
+                        return;
                 }
 
                 return;

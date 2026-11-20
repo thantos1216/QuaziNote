@@ -123,13 +123,14 @@ public class WebSearchEngineTests
     }
 }
 
-/// <summary>The three editor styles, how they persist and what they change in the window.</summary>
+/// <summary>The four editor styles, how they persist and what they change in the window.</summary>
 public class EditorModeTests
 {
     [Theory]
     [InlineData("notepad", EditorMode.Notepad)]
     [InlineData("markdown", EditorMode.Markdown)]
     [InlineData("split", EditorMode.Split)]
+    [InlineData("page", EditorMode.Page)]
     public void Modes_round_trip_through_their_keys(string key, EditorMode expected)
     {
         Assert.Equal(expected, EditorModes.Parse(key));
@@ -139,6 +140,7 @@ public class EditorModeTests
     [Theory]
     [InlineData("SPLIT", EditorMode.Split)]
     [InlineData("Markdown", EditorMode.Markdown)]
+    [InlineData("PAGE", EditorMode.Page)]
     public void Stored_keys_are_read_case_insensitively(string key, EditorMode expected)
     {
         Assert.Equal(expected, EditorModes.Parse(key));
@@ -166,12 +168,28 @@ public class EditorModeTests
         Assert.Equal(EditorMode.Split, EditorModes.ToggleSplit(EditorMode.Notepad));
         Assert.Equal(EditorMode.Split, EditorModes.ToggleSplit(EditorMode.Markdown));
         Assert.Equal(EditorMode.Markdown, EditorModes.ToggleSplit(EditorMode.Split));
+
+        // Ctrl+Shift+M from the page view lands on the split view, where the source is reachable.
+        Assert.Equal(EditorMode.Split, EditorModes.ToggleSplit(EditorMode.Page));
+    }
+
+    [Fact]
+    public void The_page_view_returns_to_the_style_the_tab_had()
+    {
+        Assert.Equal(EditorMode.Page, EditorModes.TogglePage(EditorMode.Markdown, EditorMode.Markdown));
+        Assert.Equal(EditorMode.Page, EditorModes.TogglePage(EditorMode.Notepad, EditorMode.Notepad));
+        Assert.Equal(EditorMode.Markdown, EditorModes.TogglePage(EditorMode.Page, EditorMode.Markdown));
+        Assert.Equal(EditorMode.Notepad, EditorModes.TogglePage(EditorMode.Page, EditorMode.Notepad));
+
+        // A tab restored straight into the page view has no earlier style, and must not stay stuck.
+        Assert.Equal(EditorMode.Markdown, EditorModes.TogglePage(EditorMode.Page, EditorMode.Page));
     }
 
     [Theory]
     [InlineData(EditorMode.Notepad, false)]
     [InlineData(EditorMode.Markdown, true)]
     [InlineData(EditorMode.Split, true)]
+    [InlineData(EditorMode.Page, false)]
     public void Only_plain_tabs_hide_the_markdown_toolbar(EditorMode mode, bool showsTools)
     {
         Assert.Equal(showsTools, EditorModes.ShowsMarkdownTools(mode));
@@ -183,6 +201,7 @@ public class EditorModeTests
         Assert.Equal("Notepad style", EditorModes.Label(EditorMode.Notepad));
         Assert.Equal("Markdown style", EditorModes.Label(EditorMode.Markdown));
         Assert.Equal("Split screen", EditorModes.Label(EditorMode.Split));
+        Assert.Equal("Formatted page", EditorModes.Label(EditorMode.Page));
     }
 
     [Fact]
@@ -193,6 +212,9 @@ public class EditorModeTests
 
         var legacy = new TabSession { Markdown = true };
         Assert.Equal(EditorMode.Markdown, legacy.ResolveMode());
+
+        var page = new TabSession { Mode = "page", Markdown = true };
+        Assert.Equal(EditorMode.Page, page.ResolveMode());
 
         Assert.Equal(EditorMode.Notepad, new TabSession().ResolveMode());
     }
@@ -235,6 +257,7 @@ public class EditorModeTests
     [InlineData(EditorMode.Notepad, ".txt")]
     [InlineData(EditorMode.Markdown, ".md")]
     [InlineData(EditorMode.Split, ".md")]
+    [InlineData(EditorMode.Page, ".md")]
     public void Save_as_suggests_the_extension_for_the_style(EditorMode mode, string expected)
     {
         Assert.Equal(expected, FileService.ExtensionFor(mode));
