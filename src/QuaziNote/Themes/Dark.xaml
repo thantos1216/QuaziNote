@@ -14,6 +14,9 @@
     <Color x:Key="Color.Tab.Background">#FF272727</Color>
     <Color x:Key="Color.FindBar.Background">#FF2D2D2D</Color>
     <Color x:Key="Color.Dirty">#FFFF99A4</Color>
+    <Color x:Key="Color.Menu.Background">#FF2C2C2C</Color>
+    <Color x:Key="Color.Menu.Border">#FF454545</Color>
+    <Color x:Key="Color.Text.Disabled">#FF8A8A8A</Color>
 
     <SolidColorBrush x:Key="Brush.Window.Background" Color="{StaticResource Color.Window.Background}" />
     <SolidColorBrush x:Key="Brush.Editor.Background" Color="{StaticResource Color.Editor.Background}" />
@@ -27,6 +30,10 @@
     <SolidColorBrush x:Key="Brush.Tab.Background" Color="{StaticResource Color.Tab.Background}" />
     <SolidColorBrush x:Key="Brush.FindBar.Background" Color="{StaticResource Color.FindBar.Background}" />
     <SolidColorBrush x:Key="Brush.Dirty" Color="{StaticResource Color.Dirty}" />
+    <SolidColorBrush x:Key="Brush.Menu.Background" Color="{StaticResource Color.Menu.Background}" />
+    <SolidColorBrush x:Key="Brush.Menu.Border" Color="{StaticResource Color.Menu.Border}" />
+    <SolidColorBrush x:Key="Brush.Text.Disabled" Color="{StaticResource Color.Text.Disabled}" />
+    <SolidColorBrush x:Key="Brush.Menu.Hover" Color="{StaticResource Color.Hover}" />
 
     <FontFamily x:Key="Font.Icon">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
