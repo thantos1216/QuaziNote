@@ -112,7 +112,16 @@ public static class MarkdownFormatter
         "| ------ | ------ |\n" +
         "| Cell   | Cell   |";
 
-    public static TextEdit Table(TextEdit doc) => Insert(doc, TableTemplate, TableTemplate.Length);
+    public static TextEdit Table(TextEdit doc)
+    {
+        // A markdown table only reads as a table when it sits on its own lines, so pad the insertion
+        // point rather than welding the rows onto the surrounding text.
+        int caret = Math.Clamp(doc.SelectionStart, 0, doc.Text.Length);
+        bool atLineStart = caret == 0 || LineBreak(doc.Text[caret - 1]);
+        string inserted = (atLineStart ? string.Empty : "\n") + TableTemplate + "\n";
+
+        return Replace(doc, inserted, inserted.Length, 0);
+    }
 
     public static TextEdit CodeBlock(TextEdit doc)
     {
@@ -136,8 +145,10 @@ public static class MarkdownFormatter
             line = line.Replace(StrikeMarker, string.Empty, StringComparison.Ordinal);
             line = line.Replace(CodeMarker, string.Empty, StringComparison.Ordinal);
             line = line.Replace(ItalicMarker, string.Empty, StringComparison.Ordinal);
-            line = RegexHelpers.Link.Replace(line, "$1");
+            // The image form has to be unwrapped first: the plain link pattern also matches the
+            // "[alt](url)" tail of "![alt](url)" and would leave a stray "!" behind.
             line = RegexHelpers.Image.Replace(line, "$1");
+            line = RegexHelpers.Link.Replace(line, "$1");
             cleaned[i] = line;
         }
 

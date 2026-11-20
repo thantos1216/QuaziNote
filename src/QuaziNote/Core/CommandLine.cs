@@ -96,10 +96,11 @@ public static class CommandLine
 
     private static string? NextFile(string[] args, ref int index)
     {
-        if (index + 1 < args.Length)
+        // Only consume the next token when it can actually be a file; a following switch such as
+        // "/p --version" stays available for its own verb instead of being swallowed here.
+        if (index + 1 < args.Length && !args[index + 1].StartsWith('-') && !args[index + 1].StartsWith('/'))
         {
-            string value = args[++index];
-            return value.StartsWith('-') || value.StartsWith('/') ? null : value;
+            return args[++index];
         }
 
         return null;
