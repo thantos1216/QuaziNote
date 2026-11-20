@@ -1,0 +1,10 @@
+# Normalise line endings so clones on Windows and Linux diff the same way.
+* text=auto eol=lf
+
+*.ico binary
+*.png binary
+*.jpg binary
+*.exe binary
+*.dll binary
+*.pdb binary
+*.pfx binary
