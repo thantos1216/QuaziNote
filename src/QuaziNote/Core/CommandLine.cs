@@ -32,7 +32,7 @@ public sealed class LaunchOptions
 
 public static class CommandLine
 {
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     public static LaunchOptions Parse(string[] args)
     {

@@ -14,6 +14,7 @@ public partial class SaveAsWindow : Window
     private static readonly (string Label, string Pattern)[] FileTypes =
     [
         ("Text documents (*.txt)", "*.txt"),
+        ("Markdown document (*.md)", "*.md"),
         ("All files (*.*)", "*.*"),
     ];
 
@@ -24,7 +25,8 @@ public partial class SaveAsWindow : Window
     private string _directory;
     private bool _ready;
 
-    public SaveAsWindow(string directory, string fileName, string encodingLabel)
+    /// <param name="suggestedExtension">Extension matching the tab's view, so a markdown tab starts on *.md.</param>
+    public SaveAsWindow(string directory, string fileName, string encodingLabel, string? suggestedExtension = null)
     {
         InitializeComponent();
 
@@ -33,7 +35,7 @@ public partial class SaveAsWindow : Window
         NameBox.Text = fileName;
 
         TypeCombo.ItemsSource = FileTypes.Select(t => t.Label).ToList();
-        TypeCombo.SelectedIndex = 0;
+        TypeCombo.SelectedIndex = IndexForExtension(suggestedExtension);
 
         EncodingCombo.ItemsSource = EncodingLabels.SaveAsOptions.Select(EncodingLabels.Get).ToList();
         EncodingCombo.SelectedItem = encodingLabel;
@@ -109,6 +111,25 @@ public partial class SaveAsWindow : Window
 
     private (string Label, string Pattern) FileTypeAt(int index) =>
         index >= 0 && index < FileTypes.Length ? FileTypes[index] : FileTypes[0];
+
+    private static int IndexForExtension(string? extension)
+    {
+        if (string.IsNullOrEmpty(extension))
+        {
+            return 0;
+        }
+
+        string wanted = "." + extension.TrimStart('.');
+        for (int i = 0; i < FileTypes.Length; i++)
+        {
+            if (string.Equals(FileTypes[i].Pattern.TrimStart('*'), wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
 
     private void UpdateHint()
     {

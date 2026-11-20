@@ -138,6 +138,51 @@ public static class SelfTest
         Check("render mode map cpu", RenderingPolicy.ToRenderMode(RenderingPreference.Cpu) == System.Windows.Interop.RenderMode.SoftwareOnly);
         Check("render mode map gpu", RenderingPolicy.ToRenderMode(RenderingPreference.Gpu) == System.Windows.Interop.RenderMode.Default);
 
+        // --- Editor styles, web search and markdown preview ---------------------
+        Check("mode default notepad", EditorModes.Parse(null) == EditorMode.Notepad);
+        Check("mode keys roundtrip", EditorModes.Key(EditorMode.Split) == "split" && EditorModes.Parse("SPLIT") == EditorMode.Split);
+        Check("mode legacy flag", EditorModes.FromLegacyFlag(true) == EditorMode.Markdown);
+        Check("mode split toggle", EditorModes.ToggleSplit(EditorMode.Notepad) == EditorMode.Split && EditorModes.ToggleSplit(EditorMode.Split) == EditorMode.Markdown);
+        Check("mode toolbar hidden only in notepad", !EditorModes.ShowsMarkdownTools(EditorMode.Notepad) && EditorModes.ShowsMarkdownTools(EditorMode.Split));
+        Check("session mode wins over flag", new TabSession { Mode = "split", Markdown = false }.ResolveMode() == EditorMode.Split);
+        Check("save extension follows style", FileService.ExtensionFor(EditorMode.Notepad) == ".txt" && FileService.ExtensionFor(EditorMode.Markdown) == ".md");
+        Check("open filter offers markdown", FileService.TextFilter.Contains("Markdown documents (*.md)|*.md", StringComparison.Ordinal));
+
+        Check("search default google", WebSearchEngines.Find("no-such-engine").Label == "Google");
+        Check("search duckduckgo url", WebSearchEngines.Find("duckduckgo").SearchUrl("a b") == "https://duckduckgo.com/?q=a%20b");
+        Check("search define prefix", WebSearchEngines.Google.DefineUrl("cat") == "https://www.google.com/search?q=define+cat");
+        Check("search engines are unique", WebSearchEngines.All.Select(engine => engine.Key).Distinct().Count() == WebSearchEngines.All.Count);
+        Check("settings engine default google", new AppSettings().WebSearch.Label == "Google");
+
+        List<MarkdownBlock> md = MarkdownParser.Parse("# T\n\n- a\n- b\n\n```\ncode\n```\n\n| H |\n| --- |\n| v |");
+        Check("markdown blocks", md.Count == 4 && md[0].Kind == MarkdownBlockKind.Heading && md[0].Level == 1);
+        Check(
+            "markdown list code table",
+            md[1].Kind == MarkdownBlockKind.BulletList && md[1].Items.Count == 2
+            && md[2].Kind == MarkdownBlockKind.Code && md[2].Text == "code"
+            && md[3].Kind == MarkdownBlockKind.Table && md[3].Rows.Count == 1);
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("**b** `c` [t](https://x)");
+        Check(
+            "markdown inlines",
+            runs.Count(run => run.Kind == MarkdownInlineKind.Strong) == 1
+            && runs.Count(run => run.Kind == MarkdownInlineKind.Code) == 1
+            && runs.Count(run => run.Kind == MarkdownInlineKind.Link) == 1);
+        Check("markdown refuses script urls", !MarkdownParser.ParseInlines("[x](javascript:alert(1))").Any(run => run.Kind == MarkdownInlineKind.Link));
+
+        static bool PreviewBuilds()
+        {
+            try
+            {
+                return Controls.MarkdownRenderer.Render("# T\n\n- a", 14).Blocks.Count >= 2;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        Check("markdown preview builds a document", PreviewBuilds());
+
         // --- Command line ------------------------------------------------------
         var opts = CommandLine.Parse(["/pt", "HP LaserJet", "C:\\tmp\\a.txt"]);
         Check("cli /pt", opts.Print == PrintRequest.NamedPrinter && opts.Printer == "HP LaserJet" && opts.PrintFile == @"C:\tmp\a.txt");

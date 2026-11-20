@@ -10,11 +10,15 @@ public partial class MainWindow
 {
     private MenuItem? _statusBarItem;
     private MenuItem? _wordWrapItem;
-    private MenuItem? _markdownItem;
+    private MenuItem? _splitViewItem;
     private MenuItem? _clearFormattingItem;
+    private MenuItem? _searchItem;
+    private MenuItem? _defineItem;
     private MenuItem? _recentMenu;
     private readonly List<MenuItem> _themeItems = [];
     private readonly List<MenuItem> _renderItems = [];
+    private readonly List<MenuItem> _engineItems = [];
+    private readonly Dictionary<EditorMode, MenuItem> _modeItems = [];
 
     private MenuItem Item(string header, string gesture, Action action)
     {
@@ -28,6 +32,7 @@ public partial class MainWindow
         MainMenu.Items.Add(BuildFileMenu());
         MainMenu.Items.Add(BuildEditMenu());
         MainMenu.Items.Add(BuildViewMenu());
+        MainMenu.Items.Add(BuildSettingsMenu());
     }
 
     private MenuItem BuildFileMenu()
@@ -75,8 +80,10 @@ public partial class MainWindow
         edit.Items.Add(_clearFormattingItem);
 
         edit.Items.Add(new Separator());
-        edit.Items.Add(Item("_Search with Bing", "Ctrl+Shift+B", SearchWithBing));
-        edit.Items.Add(Item("_Define with Bing", string.Empty, DefineWithBing));
+        _searchItem = Item(SearchHeader(), "Ctrl+Shift+B", SearchWithEngine);
+        _defineItem = Item(DefineHeader(), string.Empty, DefineWithEngine);
+        edit.Items.Add(_searchItem);
+        edit.Items.Add(_defineItem);
 
         edit.Items.Add(new Separator());
         edit.Items.Add(Item("_Find...", "Ctrl+F", () => ShowFindBar(false)));
@@ -111,11 +118,29 @@ public partial class MainWindow
         _wordWrapItem.IsCheckable = true;
         view.Items.Add(_wordWrapItem);
 
-        _markdownItem = Item("_Markdown", "Ctrl+Shift+M", ToggleMarkdown);
-        _markdownItem.IsCheckable = true;
-        view.Items.Add(_markdownItem);
+        _splitViewItem = Item("Open _split markdown view", "Ctrl+Shift+M", OpenSplitPreview);
+        _splitViewItem.IsCheckable = true;
+        view.Items.Add(_splitViewItem);
 
-        view.Items.Add(new Separator());
+        var style = new MenuItem { Header = "_Editor style" };
+        foreach (EditorMode mode in new[] { EditorMode.Notepad, EditorMode.Markdown, EditorMode.Split })
+        {
+            EditorMode captured = mode;
+            var item = new MenuItem { Header = EditorModes.Label(captured), IsCheckable = true };
+            item.Click += (_, _) => SetEditorMode(captured);
+            _modeItems[captured] = item;
+            style.Items.Add(item);
+        }
+
+        view.Items.Add(style);
+
+        return view;
+    }
+
+    /// <summary>Preferences that are not tied to one document: theme, the web search engine and rendering.</summary>
+    private MenuItem BuildSettingsMenu()
+    {
+        var settings = new MenuItem { Header = "_Settings" };
 
         var theme = new MenuItem { Header = "_Theme" };
         foreach ((string header, AppTheme value) in new[]
@@ -132,7 +157,20 @@ public partial class MainWindow
             theme.Items.Add(item);
         }
 
-        view.Items.Add(theme);
+        settings.Items.Add(theme);
+
+        var engine = new MenuItem { Header = "_Search engine" };
+        foreach (WebSearchEngine option in WebSearchEngines.All)
+        {
+            WebSearchEngine captured = option;
+            var item = new MenuItem { Header = captured.Label, IsCheckable = true };
+            item.Click += (_, _) => SetSearchEngine(captured);
+            _engineItems.Add(item);
+            engine.Items.Add(item);
+        }
+
+        settings.Items.Add(engine);
+        settings.Items.Add(new Separator());
 
         var rendering = new MenuItem { Header = "Rende_ring" };
         foreach ((string header, string value) in new[]
@@ -149,10 +187,10 @@ public partial class MainWindow
             rendering.Items.Add(item);
         }
 
-        view.Items.Add(rendering);
-        view.Items.Add(Item("Rendering diag_nostics...", string.Empty, ShowDiagnostics));
+        settings.Items.Add(rendering);
+        settings.Items.Add(Item("Rendering diag_nostics...", string.Empty, ShowDiagnostics));
 
-        return view;
+        return settings;
     }
 
     private void RebuildRecentMenu()
@@ -194,6 +232,10 @@ public partial class MainWindow
         RebuildRecentMenu();
     }
 
+    private string SearchHeader() => $"_Search with {_settings.WebSearch.Label}";
+
+    private string DefineHeader() => $"_Define with {_settings.WebSearch.Label}";
+
     private void SyncCheckableMenuItems()
     {
         EditorView? editor = ActiveEditor;
@@ -208,14 +250,38 @@ public partial class MainWindow
             _wordWrapItem.IsChecked = editor?.WordWrap ?? _settings.WordWrap;
         }
 
-        if (_markdownItem is not null)
+        if (_splitViewItem is not null)
         {
-            _markdownItem.IsChecked = editor?.Markdown ?? false;
+            _splitViewItem.IsChecked = editor?.IsSplit == true;
+        }
+
+        foreach ((EditorMode mode, MenuItem item) in _modeItems)
+        {
+            item.IsChecked = editor?.Mode == mode;
         }
 
         if (_clearFormattingItem is not null)
         {
-            _clearFormattingItem.IsEnabled = editor?.Markdown == true;
+            _clearFormattingItem.IsEnabled = editor is not null && EditorModes.ShowsMarkdownTools(editor.Mode);
+        }
+
+        // The Edit menu names the engine behind Search/Define so the command is never a surprise.
+        if (_searchItem is not null)
+        {
+            _searchItem.Header = SearchHeader();
+        }
+
+        if (_defineItem is not null)
+        {
+            _defineItem.Header = DefineHeader();
+        }
+
+        foreach (MenuItem item in _engineItems)
+        {
+            item.IsChecked = string.Equals(
+                item.Header as string,
+                _settings.WebSearch.Label,
+                StringComparison.Ordinal);
         }
 
         foreach (MenuItem item in _themeItems)
@@ -314,7 +380,8 @@ public partial class MainWindow
 
     private void UpdateMarkdownToolbarVisibility()
     {
-        bool markdown = ActiveEditor?.Markdown == true;
+        EditorView? editor = ActiveEditor;
+        bool markdown = editor is not null && EditorModes.ShowsMarkdownTools(editor.Mode);
         MarkdownToolbar.Visibility = markdown ? Visibility.Visible : Visibility.Collapsed;
         SyncCheckableMenuItems();
     }

@@ -44,6 +44,8 @@ public class SettingsTests : IDisposable
         Assert.Equal("Consolas", settings.FontFamily);
         Assert.Equal(11.0, settings.FontSize);
         Assert.Equal("Auto", settings.RenderMode);
+        Assert.Equal("google", settings.SearchEngine);
+        Assert.Equal("Google", settings.WebSearch.Label);
         Assert.True(settings.RestoreSession);
         Assert.Equal(1024.0, settings.WindowWidth);
         Assert.Equal(640.0, settings.WindowHeight);
@@ -68,6 +70,7 @@ public class SettingsTests : IDisposable
             FontFamily = "Cascadia Code",
             FontSize = 14.5,
             RenderMode = "Cpu",
+            SearchEngine = "duckduckgo",
             RestoreSession = false,
             WindowLeft = 100,
             WindowTop = 50,
@@ -100,6 +103,8 @@ public class SettingsTests : IDisposable
         Assert.Equal(settings.FontFamily, loaded.FontFamily);
         Assert.Equal(settings.FontSize, loaded.FontSize);
         Assert.Equal(settings.RenderMode, loaded.RenderMode);
+        Assert.Equal("duckduckgo", loaded.SearchEngine);
+        Assert.Equal("DuckDuckGo", loaded.WebSearch.Label);
         Assert.Equal(settings.RestoreSession, loaded.RestoreSession);
         Assert.Equal(settings.WindowLeft, loaded.WindowLeft);
         Assert.Equal(settings.WindowTop, loaded.WindowTop);

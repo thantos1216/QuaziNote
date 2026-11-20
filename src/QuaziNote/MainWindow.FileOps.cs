@@ -50,7 +50,7 @@ public partial class MainWindow
         EditorView editor = CreateEditor();
         editor.LineEnding = LineEndings.Parse(session.LineEnding);
         editor.EncodingLabel = session.Encoding;
-        editor.Markdown = session.Markdown;
+        editor.Mode = session.ResolveMode();
         editor.Zoom = session.Zoom <= 0 ? 1.0 : session.Zoom;
 
         if (session.FilePath is not null && FileService.Exists(session.FilePath))
@@ -96,7 +96,8 @@ public partial class MainWindow
                 Encoding = editor.EncodingLabel,
                 LineEnding = LineEndings.Label(editor.LineEnding),
                 Zoom = editor.Zoom,
-                Markdown = editor.Markdown,
+                Markdown = editor.Mode != EditorMode.Notepad,
+                Mode = EditorModes.Key(editor.Mode),
                 IsDirty = editor.IsDirty,
             });
         }
@@ -122,7 +123,7 @@ public partial class MainWindow
     private TabItem NewMarkdownTab()
     {
         EditorView editor = CreateEditor();
-        editor.Markdown = true;
+        editor.Mode = EditorMode.Markdown;
         editor.EncodingLabel = EncodingLabels.Utf8;
         editor.LineEnding = _settings.LineEndingKind;
 
@@ -251,11 +252,12 @@ public partial class MainWindow
             ? Path.GetDirectoryName(editor.FilePath) ?? SuggestedDirectory()
             : SuggestedDirectory();
 
+        string extension = FileService.ExtensionFor(editor.Mode);
         string fileName = editor.FilePath is not null
             ? Path.GetFileName(editor.FilePath)
-            : "Untitled" + FileService.DefaultExtension;
+            : "Untitled" + extension;
 
-        var dialog = new SaveAsWindow(directory, fileName, editor.EncodingLabel) { Owner = this };
+        var dialog = new SaveAsWindow(directory, fileName, editor.EncodingLabel, extension) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
             return;

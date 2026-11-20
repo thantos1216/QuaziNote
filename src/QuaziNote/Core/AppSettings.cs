@@ -23,8 +23,14 @@ public sealed class TabSession
     public string Encoding { get; set; } = EncodingLabels.Utf8;
     public string LineEnding { get; set; } = "Windows (CRLF)";
     public double Zoom { get; set; } = 1.0;
+
+    /// <summary>1.0 wrote a single markdown flag; 1.1 writes Mode and keeps this for older files.</summary>
     public bool Markdown { get; set; }
+
+    public string? Mode { get; set; }
     public bool IsDirty { get; set; }
+
+    public EditorMode ResolveMode() => EditorModes.Parse(Mode, EditorModes.FromLegacyFlag(Markdown));
 }
 
 /// <summary>Persisted preferences, stored as %APPDATA%\QuaziNote\settings.json.</summary>
@@ -40,6 +46,7 @@ public sealed class AppSettings
     public string FontFamily { get; set; } = "Consolas";
     public double FontSize { get; set; } = 11.0;
     public string RenderMode { get; set; } = "Auto";
+    public string SearchEngine { get; set; } = WebSearchEngines.DefaultKey;
     public bool RestoreSession { get; set; } = true;
     public List<string> RecentFiles { get; set; } = [];
     public List<TabSession> Session { get; set; } = [];
@@ -61,6 +68,14 @@ public sealed class AppSettings
     {
         get => Enum.TryParse(RenderMode, true, out RenderingPreference p) ? p : RenderingPreference.Auto;
         set => RenderMode = value.ToString();
+    }
+
+    /// <summary>The engine behind the Edit menu's Search/Define items.</summary>
+    [JsonIgnore]
+    public WebSearchEngine WebSearch
+    {
+        get => WebSearchEngines.Find(SearchEngine);
+        set => SearchEngine = value.Key;
     }
 
     // Convenience projections of the label strings; not part of the persisted format.

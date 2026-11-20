@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         EditorView? editor = ActiveEditor;
         string name = editor?.FilePath is null ? "Untitled" : Path.GetFileName(editor.FilePath);
         string modified = editor?.IsDirty == true ? " ●" : string.Empty;
-        Title = $"{name}{modified} - Notepad";
+        Title = $"{name}{modified} - QuaziNote";
     }
 
     private void UpdateTabVisibility()
@@ -504,7 +504,7 @@ public partial class MainWindow : Window
                         e.Handled = true;
                         return;
                     case Key.M:
-                        ToggleMarkdown();
+                        OpenSplitPreview();
                         e.Handled = true;
                         return;
                     case Key.S:
@@ -520,7 +520,7 @@ public partial class MainWindow : Window
                         e.Handled = true;
                         return;
                     case Key.B:
-                        SearchWithBing();
+                        SearchWithEngine();
                         e.Handled = true;
                         return;
                     case Key.W:

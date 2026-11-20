@@ -24,7 +24,8 @@ public static class FileService
     /// <summary>Files above this size open read-only to keep the UI responsive.</summary>
     public const long SoftLimitBytes = 32L * 1024 * 1024;
 
-    public const string TextFilter = "Text documents (*.txt)|*.txt|All files (*.*)|*.*";
+    public const string TextFilter =
+        "Text documents (*.txt)|*.txt|Markdown documents (*.md)|*.md|All files (*.*)|*.*";
 
     public static OpenResult Open(string path)
     {
@@ -112,6 +113,9 @@ public static class FileService
     }
 
     public static string DefaultExtension => ".txt";
+
+    /// <summary>Extension the Save As dialog preselects for a tab: markdown tabs save as .md.</summary>
+    public static string ExtensionFor(EditorMode mode) => mode == EditorMode.Notepad ? ".txt" : ".md";
 
     public static string ResolvePath(string typedPath, string? currentDirectory = null)
     {

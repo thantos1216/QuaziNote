@@ -3,7 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AllowDrop="True">
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="EditorColumn" Width="*" MinWidth="120" />
+            <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
+            <ColumnDefinition x:Name="PreviewColumn" Width="0" MinWidth="120" />
+        </Grid.ColumnDefinitions>
+
         <TextBox x:Name="Editor"
+                 Grid.Column="0"
                  AcceptsReturn="True"
                  AcceptsTab="True"
                  BorderThickness="0"
@@ -32,5 +39,31 @@
                  DataObject.Pasting="OnPasting"
                  Drop="OnFileDrop"
                  DragOver="OnDragOver" />
+
+        <!-- The markdown preview sits to the right of the source in split mode. It is a live view of
+             the same text, never an editing surface, and it never fetches remote images. -->
+        <GridSplitter x:Name="Splitter"
+                      Grid.Column="1"
+                      Width="6"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      Background="{DynamicResource Brush.Border}"
+                      ResizeBehavior="PreviousAndNext"
+                      ShowsPreview="False"
+                      Visibility="Collapsed" />
+
+        <Border x:Name="PreviewHost"
+                Grid.Column="2"
+                BorderThickness="1,0,0,0"
+                BorderBrush="{DynamicResource Brush.Border}"
+                Visibility="Collapsed">
+            <FlowDocumentScrollViewer x:Name="Preview"
+                                      IsToolBarVisible="False"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Background="{DynamicResource Brush.Editor.Background}"
+                                      UseLayoutRounding="True"
+                                      AutomationProperties.Name="Markdown preview" />
+        </Border>
     </Grid>
 </UserControl>

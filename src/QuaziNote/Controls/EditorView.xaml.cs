@@ -26,7 +26,32 @@ public partial class EditorView : UserControl
 
     public LineEnding LineEnding { get; set; } = LineEnding.Windows;
 
-    public bool Markdown { get; set; }
+    private EditorMode _mode = EditorMode.Notepad;
+
+    /// <summary>How the tab shows its text: plain notepad, markdown source, or source with a live preview.</summary>
+    public EditorMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value)
+            {
+                return;
+            }
+
+            _mode = value;
+            ApplyModeLayout();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsSplit => _mode == EditorMode.Split;
+
+    /// <summary>Typing rebuilds the preview; the timer coalesces bursts of keystrokes into one rebuild.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _previewTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(220),
+    };
 
     public bool IsOverwrite { get; set; }
 
@@ -39,6 +64,7 @@ public partial class EditorView : UserControl
         {
             _zoom = Math.Clamp(value, 0.2, 5.0);
             Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
+            SchedulePreviewRefresh();
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -52,6 +78,7 @@ public partial class EditorView : UserControl
         {
             _fontSizePoints = Math.Clamp(value, 1, 400);
             Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
+            SchedulePreviewRefresh();
         }
     }
 
@@ -83,6 +110,7 @@ public partial class EditorView : UserControl
         Editor.FontWeight = FontBold ? FontWeights.Bold : FontWeights.Normal;
         Editor.FontStyle = FontItalic ? FontStyles.Italic : FontStyles.Normal;
         Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
+        SchedulePreviewRefresh();
     }
 
     public string FontDisplay => $"{FontFamilyName}, {FontStyleDisplay()}, {FontSizePoints:N0}";
@@ -113,6 +141,11 @@ public partial class EditorView : UserControl
     {
         InitializeComponent();
         Editor.UndoLimit = 5000;
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+            RenderPreview();
+        };
     }
 
     public void LoadDocument(string text, string? path, string encodingLabel, LineEnding ending, bool isLarge = false)
@@ -284,6 +317,7 @@ public partial class EditorView : UserControl
 
     private void OnTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
+        SchedulePreviewRefresh();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -392,4 +426,41 @@ public partial class EditorView : UserControl
     }
 
     public event EventHandler<string[]>? FilesDropped;
+
+    private void ApplyModeLayout()
+    {
+        bool split = IsSplit;
+        Splitter.Visibility = split ? Visibility.Visible : Visibility.Collapsed;
+        PreviewHost.Visibility = split ? Visibility.Visible : Visibility.Collapsed;
+        PreviewColumn.Width = split ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        if (split)
+        {
+            RenderPreview();
+        }
+    }
+
+    private void SchedulePreviewRefresh()
+    {
+        if (!IsSplit)
+        {
+            return;
+        }
+
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    /// <summary>Rebuild the preview document. Colours come from theme resources, so a theme change
+    /// needs no rebuild; only the text, the font size and the zoom do.</summary>
+    private void RenderPreview()
+    {
+        if (!IsSplit)
+        {
+            return;
+        }
+
+        double size = Math.Round(_fontSizePoints * PointsToDip * _zoom);
+        Preview.FontSize = size;
+        Preview.Document = MarkdownRenderer.Render(Editor.Text, size);
+    }
 }

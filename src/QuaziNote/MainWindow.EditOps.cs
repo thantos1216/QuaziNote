@@ -84,7 +84,8 @@ public partial class MainWindow
 
     private void InsertTimeDate() => ActiveEditor?.InsertAtCaret(TimeStamp.Now());
 
-    private void SearchWithBing()
+    /// <summary>Search the configured engine (Settings ▸ Search engine) for the selection.</summary>
+    private void SearchWithEngine()
     {
         EditorView? editor = ActiveEditor;
         if (editor is null)
@@ -95,14 +96,14 @@ public partial class MainWindow
         string term = editor.SelectedText().Trim();
         if (term.Length == 0)
         {
-            StatusBarFlash("Select the text to search for.");
+            StatusBarFlash($"Select the text to search for on {_settings.WebSearch.Label}.");
             return;
         }
 
-        OpenBrowser($"https://www.bing.com/search?q={Uri.EscapeDataString(term)}");
+        OpenBrowser(_settings.WebSearch.SearchUrl(term));
     }
 
-    private void DefineWithBing()
+    private void DefineWithEngine()
     {
         string term = ActiveEditor?.SelectedText().Trim() ?? string.Empty;
         if (term.Length == 0)
@@ -111,7 +112,15 @@ public partial class MainWindow
             return;
         }
 
-        OpenBrowser($"https://www.bing.com/search?q=define+{Uri.EscapeDataString(term)}");
+        OpenBrowser(_settings.WebSearch.DefineUrl(term));
+    }
+
+    private void SetSearchEngine(WebSearchEngine engine)
+    {
+        _settings.WebSearch = engine;
+        App.SaveSettings();
+        SyncCheckableMenuItems();
+        StatusBarFlash($"Search engine set to {engine.Label}.");
     }
 
     private static void OpenBrowser(string uri)
@@ -243,8 +252,34 @@ public partial class MainWindow
             return;
         }
 
-        editor.Markdown = !editor.Markdown;
+        // The shortcut switches between the markdown source view and the split view; it never drops
+        // a tab back to plain notepad, which the style submenu does.
+        SetEditorMode(EditorModes.ToggleSplit(editor.Mode));
+    }
+
+    /// <summary>Menu command for the split view: a plain or markdown tab opens split, a split tab closes it.</summary>
+    private void OpenSplitPreview()
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        SetEditorMode(EditorModes.ToggleSplit(editor.Mode));
+    }
+
+    private void SetEditorMode(EditorMode mode)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null)
+        {
+            return;
+        }
+
+        editor.Mode = mode;
         UpdateMarkdownToolbarVisibility();
+        StatusBarFlash($"View: {EditorModes.Label(mode)}.");
     }
 
     // --------------------------------------------------------------------------------------

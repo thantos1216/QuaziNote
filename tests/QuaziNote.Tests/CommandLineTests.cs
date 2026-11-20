@@ -40,7 +40,9 @@ public class CommandLineTests
     [Fact]
     public void Version_constant_matches_the_assembly_version()
     {
-        Assert.Equal("1.0.0", CommandLine.Version);
+        string assemblyVersion = typeof(CommandLine).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
+
+        Assert.Equal(CommandLine.Version, assemblyVersion);
         Assert.Contains(CommandLine.Version, CommandLine.HelpText);
     }
 
