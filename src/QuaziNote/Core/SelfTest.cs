@@ -186,6 +186,43 @@ public static class SelfTest
             && runs.Count(run => run.Kind == MarkdownInlineKind.Link) == 1);
         Check("markdown refuses script urls", !MarkdownParser.ParseInlines("[x](javascript:alert(1))").Any(run => run.Kind == MarkdownInlineKind.Link));
 
+        List<MarkdownInline> insideBold = MarkdownParser.ParseInlines("**Hello *World***");
+        Check(
+            "markdown emphasis nests inside bold",
+            insideBold.Count(run => run.Kind == MarkdownInlineKind.Strong) == 1
+            && insideBold.First(run => run.Kind == MarkdownInlineKind.Strong).Children
+                .Any(run => run.Kind == MarkdownInlineKind.Emphasis && run.Text == "World"));
+        Check(
+            "markdown strike nests inside bold",
+            MarkdownParser.ParseInlines("**keep ~~gone~~ here**").First(run => run.Kind == MarkdownInlineKind.Strong)
+                .Children.Any(run => run.Kind == MarkdownInlineKind.Strike));
+        Check(
+            "markdown link label keeps its emphasis",
+            MarkdownParser.ParseInlines("[**docs**](https://x)").First(run => run.Kind == MarkdownInlineKind.Link)
+                .Children.Any(run => run.Kind == MarkdownInlineKind.Strong));
+
+        EnterAction plain = EnterBehaviour.Plan("hello", 5, autoIndent: false, continueLists: false);
+        Check("enter inserts one newline", plain.Insert == "\n" && plain.DeleteBeforeCaret == 0);
+        Check("enter continues a bullet list", EnterBehaviour.Plan("- one", 5, autoIndent: true, continueLists: true).Insert == "\n- ");
+        Check("enter counts a numbered list", EnterBehaviour.Plan("1. one", 6, autoIndent: true, continueLists: true).Insert == "\n2. ");
+        EnterAction release = EnterBehaviour.Plan("- ", 2, autoIndent: true, continueLists: true);
+        Check("a second enter ends the list", release.DeleteBeforeCaret == 2 && release.Insert.Length == 0);
+
+        Check(
+            "syntax colours a heading",
+            SyntaxHighlighter.Highlight("# Title", SyntaxLanguage.Markdown).Any(span => span.Kind == SyntaxKind.Heading));
+        Check(
+            "syntax colours a python comment",
+            SyntaxHighlighter.Highlight("def greet():  # say hi", SyntaxLanguage.Python).Count(span => span.Kind == SyntaxKind.Comment) == 1);
+        Check(
+            "syntax colours c sharp keywords",
+            SyntaxHighlighter.Highlight("int x = 1;", SyntaxLanguage.CSharp).Any(span => span.Kind == SyntaxKind.Keyword));
+        Check(
+            "syntax colours html tags",
+            SyntaxHighlighter.Highlight("<a href=\"x\">t</a>", SyntaxLanguage.Html).Any(span => span.Kind == SyntaxKind.Tag));
+        Check("syntax follows the file type", SyntaxCatalog.ForPath(@"C:\a\b.py") == SyntaxLanguage.Python);
+        Check("syntax detects markdown styles", SyntaxCatalog.Detect(null, markdownStyle: true) == SyntaxLanguage.Markdown);
+
         static bool PreviewBuilds()
         {
             try

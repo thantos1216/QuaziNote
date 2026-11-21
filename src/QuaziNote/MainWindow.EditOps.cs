@@ -123,6 +123,24 @@ public partial class MainWindow
         StatusBarFlash($"Search engine set to {engine.Label}.");
     }
 
+    /// <summary>Turn the markdown and code colours on or off for every open tab.</summary>
+    private void SetSyntaxColours(bool enabled)
+    {
+        _settings.SyntaxColours = enabled;
+        App.SaveSettings();
+
+        foreach (EditorView editor in OpenEditors())
+        {
+            editor.RefreshSyntaxLayer();
+        }
+
+        SyncCheckableMenuItems();
+        StatusBarFlash(enabled ? "Syntax colours on." : "Syntax colours off.");
+    }
+
+    private IEnumerable<EditorView> OpenEditors() =>
+        Tabs.Items.OfType<TabItem>().Select(item => item.Content).OfType<EditorView>();
+
     private static void OpenBrowser(string uri)
     {
         try
@@ -181,14 +199,13 @@ public partial class MainWindow
             return;
         }
 
-        if (label.Length > 0)
+        // The link is spliced into the live document: selected words become the label, and with
+        // nothing selected the address goes at the caret.
+        editor.ApplyEdit(MarkdownFormatter.Link(editor.CurrentEdit(), prompt.Value));
+        if (label.Length == 0)
         {
-            // Keep the selected words as the link text: MarkdownFormatter.Link uses it when it is selected.
-            editor.ApplyEdit(MarkdownFormatter.Link(editor.CurrentEdit(), prompt.Value));
-            return;
+            StatusBarFlash("Link inserted at the caret.");
         }
-
-        editor.ApplyEdit(MarkdownFormatter.Link(new TextEdit(prompt.Value, 0, prompt.Value.Length), prompt.Value));
     }
 
     private void InsertImage()

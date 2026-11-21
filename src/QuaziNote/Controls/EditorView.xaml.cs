@@ -21,7 +21,21 @@ public partial class EditorView : UserControl
 
     public event EventHandler? StateChanged;
 
-    public string? FilePath { get; set; }
+    private string? _filePath;
+
+    /// <summary>The file this tab is editing. Renaming it on save can change which colours apply.</summary>
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            if (!string.Equals(_filePath, value, StringComparison.Ordinal))
+            {
+                _filePath = value;
+                ScheduleSyntaxRefresh();
+            }
+        }
+    }
 
     public string EncodingLabel { get; set; } = EncodingLabels.Utf8;
 
@@ -91,6 +105,7 @@ public partial class EditorView : UserControl
             _pageScale.ScaleX = _zoom;
             _pageScale.ScaleY = _zoom;
             SchedulePreviewRefresh();
+            ScheduleSyntaxRefresh();
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -105,6 +120,7 @@ public partial class EditorView : UserControl
             _fontSizePoints = Math.Clamp(value, 1, 400);
             Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
             SchedulePreviewRefresh();
+            ScheduleSyntaxRefresh();
         }
     }
 
@@ -137,6 +153,7 @@ public partial class EditorView : UserControl
         Editor.FontStyle = FontItalic ? FontStyles.Italic : FontStyles.Normal;
         Editor.FontSize = _fontSizePoints * PointsToDip * _zoom;
         SchedulePreviewRefresh();
+        ScheduleSyntaxRefresh();
     }
 
     public string FontDisplay => $"{FontFamilyName}, {FontStyleDisplay()}, {FontSizePoints:N0}";
@@ -175,6 +192,18 @@ public partial class EditorView : UserControl
             _previewTimer.Stop();
             RenderPreview();
         };
+
+        _syntaxTimer.Tick += (_, _) =>
+        {
+            _syntaxTimer.Stop();
+            RebuildSyntaxLayer();
+        };
+
+        // Scrolling and resizing change which lines are on screen, so the colours follow them directly.
+        Loaded += (_, _) => RebuildSyntaxLayer();
+        Editor.SizeChanged += (_, _) => RebuildSyntaxLayer();
+        HighlightHost.SizeChanged += (_, _) => RebuildSyntaxLayer();
+        Editor.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => RebuildSyntaxLayer()));
     }
 
     public void LoadDocument(string text, string? path, string encodingLabel, LineEnding ending, bool isLarge = false)
@@ -205,6 +234,7 @@ public partial class EditorView : UserControl
         {
             Editor.TextWrapping = value ? TextWrapping.Wrap : TextWrapping.NoWrap;
             Editor.HorizontalScrollBarVisibility = value ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            ScheduleSyntaxRefresh();
         }
     }
 
@@ -346,7 +376,9 @@ public partial class EditorView : UserControl
 
     private void OnTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
+        _textVersion++;
         SchedulePreviewRefresh();
+        ScheduleSyntaxRefresh();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -387,41 +419,24 @@ public partial class EditorView : UserControl
         string text = Editor.Text;
         int caret = Editor.CaretIndex;
 
-        if (IsOverwrite && Editor.SelectionLength == 0)
+        EnterAction action = EnterBehaviour.Plan(text, caret, App.Settings.AutoIndent, ShowsMarkdownTools);
+        if (!action.Handled)
         {
-            int end = caret;
-            while (end < text.Length && !CursorMetrics.IsLineBreak(text[end]))
-            {
-                end++;
-            }
-
-            if (end > caret)
-            {
-                Editor.Select(caret, end - caret);
-            }
-        }
-
-        if (!App.Settings.AutoIndent)
-        {
+            // Leave Enter to the editor itself: a plain newline with no marker to carry over.
             return;
         }
 
-        int lineStart = caret;
-        while (lineStart > 0 && !CursorMetrics.IsLineBreak(text[lineStart - 1]))
+        if (action.DeleteBeforeCaret > 0 && Editor.SelectionLength == 0)
         {
-            lineStart--;
+            Editor.Select(caret - action.DeleteBeforeCaret, action.DeleteBeforeCaret);
         }
 
-        int indent = 0;
-        while (lineStart + indent < caret && (text[lineStart + indent] == ' ' || text[lineStart + indent] == '\t'))
-        {
-            indent++;
-        }
-
-        string insertion = "\n" + text.Substring(lineStart, indent);
-        Editor.SelectedText = insertion;
+        Editor.SelectedText = action.Insert;
         e.Handled = true;
     }
+
+    /// <summary>True in the styles that work on markdown text, where list markers are managed.</summary>
+    private bool ShowsMarkdownTools => EditorModes.ShowsMarkdownTools(Mode);
 
     private void OnPasting(object sender, DataObjectPastingEventArgs e)
     {
@@ -474,6 +489,8 @@ public partial class EditorView : UserControl
 
         PageHost.Visibility = page ? Visibility.Visible : Visibility.Collapsed;
         PageColumn.Width = page ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+
+        ScheduleSyntaxRefresh();
 
         if (split || page)
         {
@@ -539,4 +556,324 @@ public partial class EditorView : UserControl
     }
 
     private void RequestSourceView() => EditSourceRequested?.Invoke(this, EventArgs.Empty);
+
+    // ---------------------------------------------------------------- syntax colours
+
+    /// <summary>The colours each kind of text token is painted with, looked up in the active theme.</summary>
+    private static readonly Dictionary<SyntaxKind, string> SyntaxBrushKeys = new()
+    {
+        [SyntaxKind.Keyword] = "Brush.Syntax.Keyword",
+        [SyntaxKind.Control] = "Brush.Syntax.Control",
+        [SyntaxKind.Type] = "Brush.Syntax.Type",
+        [SyntaxKind.Function] = "Brush.Syntax.Function",
+        [SyntaxKind.String] = "Brush.Syntax.String",
+        [SyntaxKind.Comment] = "Brush.Syntax.Comment",
+        [SyntaxKind.Number] = "Brush.Syntax.Number",
+        [SyntaxKind.Regex] = "Brush.Syntax.Regex",
+        [SyntaxKind.Preprocessor] = "Brush.Syntax.Preprocessor",
+        [SyntaxKind.Decorator] = "Brush.Syntax.Decorator",
+        [SyntaxKind.Tag] = "Brush.Syntax.Tag",
+        [SyntaxKind.Attribute] = "Brush.Syntax.Attribute",
+        [SyntaxKind.Heading] = "Brush.Syntax.Heading",
+        [SyntaxKind.Strong] = "Brush.Syntax.Strong",
+        [SyntaxKind.Emphasis] = "Brush.Syntax.Emphasis",
+        [SyntaxKind.Strike] = "Brush.Syntax.Strike",
+        [SyntaxKind.Code] = "Brush.Syntax.Code",
+        [SyntaxKind.Link] = "Brush.Syntax.Link",
+        [SyntaxKind.List] = "Brush.Syntax.List",
+        [SyntaxKind.Quote] = "Brush.Syntax.Quote",
+        [SyntaxKind.Rule] = "Brush.Syntax.Rule",
+        [SyntaxKind.FrontMatter] = "Brush.Syntax.FrontMatter",
+    };
+
+    /// <summary>Whether a bold or italic face of a family keeps the regular face's advance width.</summary>
+    private static readonly Dictionary<string, bool> UniformAdvance = [];
+
+    /// <summary>Typing repaints the colours; the timer coalesces a burst of keystrokes into one pass.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _syntaxTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(90),
+    };
+
+    private List<SyntaxSpan> _syntaxSpans = [];
+
+    private List<int> _syntaxLineStarts = [0];
+
+    private SyntaxLanguage _syntaxRules = SyntaxLanguage.None;
+
+    private int _syntaxTextVersion = -1;
+
+    private int _textVersion;
+
+    private bool _syntaxLayerVisible;
+
+    /// <summary>Which rules colour this tab: the file type wins, the markdown styles fall back to markdown.</summary>
+    public SyntaxLanguage SyntaxRules => SyntaxCatalog.Detect(FilePath, Mode != EditorMode.Notepad);
+
+    /// <summary>Re-tokenise and repaint the colours, used when the setting or the visible tab changes.</summary>
+    public void RefreshSyntaxLayer()
+    {
+        _syntaxTextVersion = -1;
+        RebuildSyntaxLayer();
+    }
+
+    private void ScheduleSyntaxRefresh()
+    {
+        _syntaxTimer.Stop();
+        _syntaxTimer.Start();
+    }
+
+    /// <summary>
+    /// Paint the colours for the lines on screen. The text box still draws the glyphs, the caret and the
+    /// selection; while colouring is on its own glyphs are painted clear and this layer above it carries
+    /// the colour, so the buffer, the caret and every editing behaviour stay exactly as they were.
+    /// </summary>
+    private void RebuildSyntaxLayer()
+    {
+        SyntaxLanguage rules = SyntaxRules;
+        bool wanted = App.Settings.SyntaxColours && !IsPage && !IsLargeDocument && rules != SyntaxLanguage.None;
+
+        if (!wanted)
+        {
+            if (_syntaxLayerVisible)
+            {
+                HighlightLayer.Children.Clear();
+                HighlightHost.Visibility = Visibility.Collapsed;
+                _syntaxLayerVisible = false;
+                Editor.SetResourceReference(Control.ForegroundProperty, "Brush.Text.Primary");
+                Editor.SetResourceReference(TextBox.SelectionBrushProperty, "Brush.Accent");
+            }
+
+            return;
+        }
+
+        try
+        {
+            if (_syntaxTextVersion != _textVersion || _syntaxRules != rules)
+            {
+                string tokenised = Editor.Text;
+                _syntaxSpans = SyntaxHighlighter.Highlight(tokenised, rules);
+                _syntaxLineStarts = LogicalLineStarts(tokenised);
+                _syntaxRules = rules;
+                _syntaxTextVersion = _textVersion;
+            }
+
+            PaintVisibleLines();
+            _syntaxLayerVisible = true;
+            HighlightHost.Visibility = Visibility.Visible;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The text box has not finished laying out the new text; the next pass paints.
+        }
+    }
+
+    private void PaintVisibleLines()
+    {
+        string text = Editor.Text;
+        int firstVisual = Editor.GetFirstVisibleLineIndex();
+        int lastVisual = Editor.GetLastVisibleLineIndex();
+
+        HighlightLayer.Children.Clear();
+        if (firstVisual < 0 || lastVisual < firstVisual || text.Length == 0)
+        {
+            return;
+        }
+
+        int firstIndex = Editor.GetCharacterIndexFromLineIndex(firstVisual);
+        int lastIndex = Editor.GetCharacterIndexFromLineIndex(lastVisual);
+        if (firstIndex < 0 || lastIndex < firstIndex)
+        {
+            return;
+        }
+
+        // The glyphs underneath go clear and the selection goes translucent, so the coloured copy above
+        // stays readable over a selection instead of fighting with a solid block.
+        Editor.SetResourceReference(Control.ForegroundProperty, "Brush.Editor.GlyphHidden");
+        Editor.SetResourceReference(TextBox.SelectionBrushProperty, "Brush.Selection.Soft");
+
+        bool wrap = Editor.TextWrapping == TextWrapping.Wrap;
+        double width = Math.Max(0, Editor.ViewportWidth);
+        bool uniform = FontWeightsMatch();
+        List<int> starts = _syntaxLineStarts;
+        List<SyntaxSpan> spans = _syntaxSpans;
+
+        int line = FirstVisibleLogicalLine(starts, firstIndex);
+        int spanAt = 0;
+        while (spanAt < spans.Count && spans[spanAt].Start + spans[spanAt].Length <= starts[line])
+        {
+            spanAt++;
+        }
+
+        for (; line < starts.Count && starts[line] <= lastIndex; line++)
+        {
+            int lineStart = starts[line];
+            int lineEnd = line + 1 < starts.Count ? starts[line + 1] - 1 : text.Length;
+            Rect rect = Editor.GetRectFromCharacterIndex(lineStart);
+            if (rect.IsEmpty)
+            {
+                continue;
+            }
+
+            var block = new TextBlock
+            {
+                FontFamily = Editor.FontFamily,
+                FontSize = Editor.FontSize,
+                FontWeight = Editor.FontWeight,
+                FontStyle = Editor.FontStyle,
+                FontStretch = Editor.FontStretch,
+                TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextAlignment = TextAlignment.Left,
+            };
+            block.SetResourceReference(Control.ForegroundProperty, "Brush.Text.Primary");
+            if (wrap)
+            {
+                // The copy wraps exactly where the text box does, so the lines land on top of each other.
+                block.Width = width;
+            }
+
+            int cursor = lineStart;
+            while (spanAt < spans.Count && spans[spanAt].Start < lineEnd)
+            {
+                SyntaxSpan span = spans[spanAt];
+                int from = Math.Max(span.Start, lineStart);
+                int to = Math.Min(span.Start + span.Length, lineEnd);
+                if (to > from)
+                {
+                    if (from > cursor)
+                    {
+                        block.Inlines.Add(new Run(text.Substring(cursor, from - cursor)));
+                    }
+
+                    block.Inlines.Add(SyntaxRun(text.Substring(from, to - from), span.Kind, uniform));
+                    cursor = to;
+                }
+
+                spanAt++;
+            }
+
+            if (lineEnd > cursor)
+            {
+                block.Inlines.Add(new Run(text.Substring(cursor, lineEnd - cursor)));
+            }
+
+            if (block.Inlines.Count == 0)
+            {
+                continue;
+            }
+
+            Canvas.SetLeft(block, rect.Left);
+            Canvas.SetTop(block, rect.Top);
+            HighlightLayer.Children.Add(block);
+        }
+
+        if (HighlightLayer.Children.Count == 0)
+        {
+            // Nothing landed on the copy layer, so put the ink back on the text box: the editor can never go blank.
+            Editor.SetResourceReference(Control.ForegroundProperty, "Brush.Text.Primary");
+            Editor.SetResourceReference(TextBox.SelectionBrushProperty, "Brush.Accent");
+        }
+    }
+
+    /// <summary>One coloured piece of the copy. Weight and slant are only used when the font keeps its
+    /// advance width in bold, so the copy can never drift away from the caret underneath.</summary>
+    private static Run SyntaxRun(string text, SyntaxKind kind, bool uniform)
+    {
+        var run = new Run(text);
+        if (SyntaxBrushKeys.TryGetValue(kind, out string? key))
+        {
+            run.SetResourceReference(TextElement.ForegroundProperty, key);
+        }
+
+        if (uniform)
+        {
+            if (kind is SyntaxKind.Strong or SyntaxKind.Heading)
+            {
+                run.FontWeight = FontWeights.Bold;
+            }
+
+            if (kind == SyntaxKind.Emphasis)
+            {
+                run.FontStyle = FontStyles.Italic;
+            }
+        }
+
+        if (kind == SyntaxKind.Strike)
+        {
+            run.TextDecorations = TextDecorations.Strikethrough;
+        }
+
+        return run;
+    }
+
+    /// <summary>The offset of every logical line, so a wrapped line is drawn once, as the text box draws it.</summary>
+    private static List<int> LogicalLineStarts(string text)
+    {
+        var starts = new List<int> { 0 };
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                starts.Add(i + 1);
+            }
+        }
+
+        return starts;
+    }
+
+    private static int FirstVisibleLogicalLine(List<int> starts, int charIndex)
+    {
+        int low = 0;
+        int high = starts.Count - 1;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            if (starts[middle] <= charIndex)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return low;
+    }
+
+    private bool FontWeightsMatch()
+    {
+        string family = Editor.FontFamily.Source;
+        if (UniformAdvance.TryGetValue(family, out bool known))
+        {
+            return known;
+        }
+
+        double size = Editor.FontSize;
+        var regular = new System.Windows.Media.Typeface(Editor.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var bold = new System.Windows.Media.Typeface(Editor.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        var italic = new System.Windows.Media.Typeface(Editor.FontFamily, FontStyles.Italic, FontWeights.Normal, FontStretches.Normal);
+
+        bool uniform =
+            SampleWidth(regular, size) > 0 &&
+            Math.Abs(SampleWidth(regular, size) - SampleWidth(bold, size)) < 0.01 &&
+            Math.Abs(SampleWidth(regular, size) - SampleWidth(italic, size)) < 0.01;
+
+        UniformAdvance[family] = uniform;
+        return uniform;
+    }
+
+    private static double SampleWidth(System.Windows.Media.Typeface typeface, double size)
+    {
+        const string Sample = "mwMW@";
+        var measured = new System.Windows.Media.FormattedText(
+            Sample,
+            System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            typeface,
+            size,
+            System.Windows.Media.Brushes.Black,
+            1.0);
+        return measured.WidthIncludingTrailingWhitespace;
+    }
 }

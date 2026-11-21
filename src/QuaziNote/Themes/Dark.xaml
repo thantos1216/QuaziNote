@@ -21,6 +21,30 @@
     <Color x:Key="Color.Page.Sheet">#FF333333</Color>
     <Color x:Key="Color.Page.Edge">#FF454545</Color>
 
+    <!-- Syntax colours (the Visual Studio dark palette), matched to the dark editor surface. -->
+    <Color x:Key="Color.Syntax.Keyword">#FF569CD6</Color>
+    <Color x:Key="Color.Syntax.Control">#FFC586C0</Color>
+    <Color x:Key="Color.Syntax.Type">#FF4EC9B0</Color>
+    <Color x:Key="Color.Syntax.Function">#FFDCDCAA</Color>
+    <Color x:Key="Color.Syntax.String">#FFCE9178</Color>
+    <Color x:Key="Color.Syntax.Comment">#FF6A9955</Color>
+    <Color x:Key="Color.Syntax.Number">#FFB5CEA8</Color>
+    <Color x:Key="Color.Syntax.Regex">#FFD16969</Color>
+    <Color x:Key="Color.Syntax.Preprocessor">#FF9D9D9D</Color>
+    <Color x:Key="Color.Syntax.Decorator">#FFD7BA7D</Color>
+    <Color x:Key="Color.Syntax.Tag">#FF569CD6</Color>
+    <Color x:Key="Color.Syntax.Attribute">#FF9CDCFE</Color>
+    <Color x:Key="Color.Syntax.Heading">#FF569CD6</Color>
+    <Color x:Key="Color.Syntax.Strong">#FFD7BA7D</Color>
+    <Color x:Key="Color.Syntax.Emphasis">#FF9CDCFE</Color>
+    <Color x:Key="Color.Syntax.Code">#FFCE9178</Color>
+    <Color x:Key="Color.Syntax.Link">#FF3794FF</Color>
+    <Color x:Key="Color.Syntax.List">#FFD7BA7D</Color>
+    <Color x:Key="Color.Syntax.Quote">#FF6A9955</Color>
+    <Color x:Key="Color.Syntax.Rule">#FF8A8A8A</Color>
+    <Color x:Key="Color.Editor.GlyphHidden">#00000000</Color>
+    <Color x:Key="Color.Selection.Soft">#4D4CC2FF</Color>
+
     <SolidColorBrush x:Key="Brush.Window.Background" Color="{StaticResource Color.Window.Background}" />
     <SolidColorBrush x:Key="Brush.Editor.Background" Color="{StaticResource Color.Editor.Background}" />
     <SolidColorBrush x:Key="Brush.Text.Primary" Color="{StaticResource Color.Text.Primary}" />
@@ -40,6 +64,31 @@
     <SolidColorBrush x:Key="Brush.Page.Canvas" Color="{StaticResource Color.Page.Canvas}" />
     <SolidColorBrush x:Key="Brush.Page.Sheet" Color="{StaticResource Color.Page.Sheet}" />
     <SolidColorBrush x:Key="Brush.Page.Edge" Color="{StaticResource Color.Page.Edge}" />
+
+    <SolidColorBrush x:Key="Brush.Syntax.Keyword" Color="{StaticResource Color.Syntax.Keyword}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Control" Color="{StaticResource Color.Syntax.Control}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Type" Color="{StaticResource Color.Syntax.Type}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Function" Color="{StaticResource Color.Syntax.Function}" />
+    <SolidColorBrush x:Key="Brush.Syntax.String" Color="{StaticResource Color.Syntax.String}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Comment" Color="{StaticResource Color.Syntax.Comment}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Number" Color="{StaticResource Color.Syntax.Number}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Regex" Color="{StaticResource Color.Syntax.Regex}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Preprocessor" Color="{StaticResource Color.Syntax.Preprocessor}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Decorator" Color="{StaticResource Color.Syntax.Decorator}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Tag" Color="{StaticResource Color.Syntax.Tag}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Attribute" Color="{StaticResource Color.Syntax.Attribute}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Heading" Color="{StaticResource Color.Syntax.Heading}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Strong" Color="{StaticResource Color.Syntax.Strong}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Emphasis" Color="{StaticResource Color.Syntax.Emphasis}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Strike" Color="{StaticResource Color.Syntax.Rule}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Code" Color="{StaticResource Color.Syntax.Code}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Link" Color="{StaticResource Color.Syntax.Link}" />
+    <SolidColorBrush x:Key="Brush.Syntax.List" Color="{StaticResource Color.Syntax.List}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Quote" Color="{StaticResource Color.Syntax.Quote}" />
+    <SolidColorBrush x:Key="Brush.Syntax.Rule" Color="{StaticResource Color.Syntax.Rule}" />
+    <SolidColorBrush x:Key="Brush.Syntax.FrontMatter" Color="{StaticResource Color.Syntax.Preprocessor}" />
+    <SolidColorBrush x:Key="Brush.Editor.GlyphHidden" Color="{StaticResource Color.Editor.GlyphHidden}" />
+    <SolidColorBrush x:Key="Brush.Selection.Soft" Color="{StaticResource Color.Selection.Soft}" />
 
     <FontFamily x:Key="Font.Icon">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 

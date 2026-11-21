@@ -10,6 +10,9 @@ public partial class MainWindow
 {
     private MenuItem? _statusBarItem;
     private MenuItem? _wordWrapItem;
+
+    /// <summary>The colouring switch in the Settings menu.</summary>
+    private MenuItem? _syntaxColoursItem;
     private MenuItem? _splitViewItem;
 
     private MenuItem? _pageViewItem;
@@ -176,6 +179,11 @@ public partial class MainWindow
         }
 
         settings.Items.Add(engine);
+
+        _syntaxColoursItem = new MenuItem { Header = "_Colour markdown and code", IsCheckable = true };
+        _syntaxColoursItem.Click += (_, _) => SetSyntaxColours(_syntaxColoursItem.IsChecked);
+        settings.Items.Add(_syntaxColoursItem);
+
         settings.Items.Add(new Separator());
 
         var rendering = new MenuItem { Header = "Rende_ring" };
@@ -254,6 +262,11 @@ public partial class MainWindow
         if (_wordWrapItem is not null)
         {
             _wordWrapItem.IsChecked = editor?.WordWrap ?? _settings.WordWrap;
+        }
+
+        if (_syntaxColoursItem is not null)
+        {
+            _syntaxColoursItem.IsChecked = _settings.SyntaxColours;
         }
 
         if (_splitViewItem is not null)

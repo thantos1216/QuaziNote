@@ -41,6 +41,17 @@
                  Drop="OnFileDrop"
                  DragOver="OnDragOver" />
 
+        <!-- The colour layer for markdown and code. While it is on, the text box paints its glyphs
+             clear and these copies of the visible lines carry only the colours: the buffer, the caret,
+             the selection and every editing behaviour stay as they were. It never takes input. -->
+        <Border x:Name="HighlightHost"
+                Grid.Column="0"
+                ClipToBounds="True"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+            <Canvas x:Name="HighlightLayer" />
+        </Border>
+
         <!-- The markdown preview sits to the right of the source in split mode. It is a live view of
              the same text, never an editing surface, and it never fetches remote images. -->
         <GridSplitter x:Name="Splitter"

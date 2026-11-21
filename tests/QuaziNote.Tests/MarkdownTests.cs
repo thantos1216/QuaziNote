@@ -112,6 +112,26 @@ public class MarkdownTests
     }
 
     [Fact]
+    public void Link_without_a_selection_keeps_the_document_and_ends_at_the_caret()
+    {
+        TextEdit result = MarkdownFormatter.Link(new TextEdit("before  after", 7, 0), "https://example.com");
+
+        Assert.Equal("before [https://example.com](https://example.com) after", result.Text);
+        Assert.Equal(result.Text.Length - " after".Length, result.SelectionStart);
+        Assert.Equal(0, result.SelectionLength);
+    }
+
+    [Fact]
+    public void Link_with_a_selection_leaves_the_label_ready_to_retype()
+    {
+        TextEdit result = MarkdownFormatter.Link(new TextEdit("see docs now", 4, 4), "https://example.com");
+
+        Assert.Equal("see [docs](https://example.com) now", result.Text);
+        Assert.Equal(5, result.SelectionStart);
+        Assert.Equal(4, result.SelectionLength);
+    }
+
+    [Fact]
     public void Image_keeps_the_alt_text()
     {
         TextEdit result = MarkdownFormatter.Image(new TextEdit("cat", 0, 3), "pic.png");

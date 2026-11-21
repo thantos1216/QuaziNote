@@ -165,6 +165,57 @@ public class MarkdownParserTests
     }
 
     [Fact]
+    public void Italic_inside_bold_keeps_both_styles()
+    {
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("**Hello *World* there**");
+
+        MarkdownInline strong = runs.Single(run => run.Kind == MarkdownInlineKind.Strong);
+        Assert.Equal("Hello *World* there", strong.Text);
+        Assert.Contains(strong.Children, run => run.Kind == MarkdownInlineKind.Emphasis && run.Text == "World");
+    }
+
+    [Fact]
+    public void Strikethrough_inside_bold_keeps_both_styles()
+    {
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("**keep ~~gone~~ here**");
+
+        MarkdownInline strong = runs.Single(run => run.Kind == MarkdownInlineKind.Strong);
+        Assert.Contains(strong.Children, run => run.Kind == MarkdownInlineKind.Strike && run.Text == "gone");
+    }
+
+    [Fact]
+    public void The_three_star_tail_closes_the_inner_italic()
+    {
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("**Hello *World***");
+
+        MarkdownInline strong = runs.Single(run => run.Kind == MarkdownInlineKind.Strong);
+        Assert.Contains(strong.Children, run => run.Kind == MarkdownInlineKind.Emphasis && run.Text == "World");
+
+        // No asterisk of the sentence is left behind as literal text.
+        Assert.DoesNotContain(runs, run => run.Kind == MarkdownInlineKind.Text && run.Text.Contains('*'));
+    }
+
+    [Fact]
+    public void Three_stars_around_one_word_are_bold_and_italic()
+    {
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("***both***");
+
+        MarkdownInline strong = runs.Single(run => run.Kind == MarkdownInlineKind.Strong);
+        MarkdownInline italic = strong.Children.Single(run => run.Kind == MarkdownInlineKind.Emphasis);
+        Assert.Equal("both", italic.Text);
+    }
+
+    [Fact]
+    public void Link_labels_can_be_emphasised()
+    {
+        List<MarkdownInline> runs = MarkdownParser.ParseInlines("[**docs**](https://example.com)");
+
+        MarkdownInline link = runs.Single(run => run.Kind == MarkdownInlineKind.Link);
+        Assert.Equal("**docs**", link.Text);
+        Assert.Contains(link.Children, run => run.Kind == MarkdownInlineKind.Strong && run.Text == "docs");
+    }
+
+    [Fact]
     public void A_single_column_table_reads()
     {
         List<MarkdownBlock> blocks = MarkdownParser.Parse("| H |\n| --- |\n| v |");

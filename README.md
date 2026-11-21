@@ -44,8 +44,8 @@ Markdown style adds bold, italic, strikethrough, inline code, headings, quotes, 
 numbered lists, links, images, tables, code blocks and clear formatting.
 
 **Settings** — theme (follow system / light / dark), **search engine** (Google, DuckDuckGo,
-Bing, Brave, Startpage, Mojeek — the Edit menu labels follow the choice), rendering mode and
-rendering diagnostics.
+Bing, Brave, Startpage, Mojeek — the Edit menu labels follow the choice), **colour markdown and
+code** (on by default), rendering mode and rendering diagnostics.
 
 **Markdown preview** — the split pane renders headings, emphasis, inline code, links, lists
 (including indented sub-lists), task items, quotes, fenced code, rules and tables through a
@@ -62,6 +62,21 @@ page before scaling, so what you see is where the lines would break on paper. It
 the markdown buffer stays the single source of truth, and Escape or the *Edit source* button
 returns the tab to the style it had before. Indentation and formatting live only in the text.
 
+**Syntax colouring** — Markdown, Python, JavaScript, HTML and C# are tinted as you type: keywords,
+control words, types, function names, strings, comments, numbers, regex literals, preprocessor
+lines, decorators, tags, attributes, headings, list markers, quotes and rules each get a colour
+from the theme, so light and dark both stay legible. The language is chosen from the file
+extension (`.md` `.py` `.js` `.html` `.cs`, plus `.mjs` `.cjs` `.jsx` `.htm` `.xhtml` `.mdown`
+`.mkd` `.pyw`); an unsaved document in a markdown style colours itself before its first save. It
+is colour only — no re-interpretation of your text, nothing is ever rewritten, and no errors are
+inferred. Settings → *Colour markdown and code* turns it off; it is also off in the formatted page
+view and for documents over 250 000 characters. The editor's text is still the editor's text, so
+UI Automation and selection behaviour are unchanged.
+
+**Enter and lists** — pressing Enter at the end of a bullet (`-`, `*`, `+`), a numbered item
+(`1.` / `1)`) or a task item (`- [ ]`) writes the next marker and keeps the indentation; pressing
+Enter on an empty item ends the list. Elsewhere Enter simply breaks the line.
+
 **Format-equivalent** — word wrap, font, and the encoding/line-ending controls that live on
 the status bar: `UTF-8`, `UTF-8 BOM`, `Unicode` (UTF-16 LE), `Unicode Big Endian`, `ANSI`,
 and `Windows (CRLF)` / `Unix (LF)` / `Macintosh (CR)`. Encoding and line endings are detected
@@ -71,8 +86,9 @@ on open and preserved on save.
 millimetres, header/footer timestamps, tab expansion, plus `/p` and `/pt` silent printing.
 
 **Theme** — light, dark, or follow the system, from the Settings menu; the title bar follows
-the same choice through the desktop window manager. Menu popups are fully templated, so
-dropdowns, submenus and submenu arrows stay legible in the dark palette.
+the same choice through the desktop window manager. Everything that can pop out of the window is
+templated from the palette: menu items, submenu arrows, separators, context menus, hover tooltips
+and the status-bar combo boxes, so dropdowns stay legible in the dark palette.
 
 **Save As** — `Text documents (*.txt)`, `Markdown document (*.md)` and `All files (*.*)`;
 the type is preselected from the tab's style, and the open dialog offers both text and
@@ -90,6 +106,9 @@ These are intentional departures from the reference app, so do not treat them as
 | Selection search | configurable engine (Google by default) | Bing |
 | Save As types | adds `Markdown document (*.md)` | text and all files |
 | Editor styles | Notepad / Markdown / Split preview / Formatted page | plain and markdown tabs |
+| Syntax colouring | Markdown, Python, JavaScript, HTML, C# | markdown tab only |
+| Tab strip | double-click a tab name to open another window | no such gesture |
+| List continuation | Enter writes the next bullet/number/task marker | Enter breaks the line |
 
 ## Building
 
@@ -105,16 +124,18 @@ dotnet run   --project src\QuaziNote\QuaziNote.csproj
 Two layers, both runnable without a desktop session:
 
 ```
-dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 217 xUnit tests
+dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 267 xUnit tests
 src\QuaziNote\bin\Debug\net10.0-windows\QuaziNote.exe --self-test
 ```
 
 The xUnit project covers the pure core and the file service: encoding detection and
 byte-exact writing, line-ending round trips, find/replace with wrap-around, markdown
-commands and the markdown block/inline parser, editor-style persistence, the search-engine
+commands and the markdown block/inline parser, the syntax-token model and the scanners for the
+five colouring languages, Enter behaviour and list continuation, editor-style persistence, the
+search-engine
 catalog and its URLs, caret and status-bar metrics, command-line parsing, settings
 persistence and print pagination. `--self-test` runs the same invariants inside the shipped
-binary (90 checks) so a released build can be validated on a machine that has no test
+binary (103 checks) so a released build can be validated on a machine that has no test
 tooling.
 
 Interactive checks drive the real window through UI Automation — tabs, editor text,
@@ -177,29 +198,26 @@ dotnet publish src\QuaziNote\QuaziNote.csproj -c Release -r win-x64 --self-conta
 iscc installer\quazinote.iss
 ```
 
-Output: `installer\Output\QuaziNote-1.2.0-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
+Output: `installer\Output\QuaziNote-1.3.0-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
 Machine-wide by default, `/CURRENTUSER` for a per-user install without elevation. The
 installed copy puts its binaries in `Program Files\QuaziNote` (or
 `%LOCALAPPDATA%\Programs\QuaziNote` for a per-user install), one Start Menu entry, an
 optional desktop icon, and its own entry in Programs and Features; uninstalling removes the
 program folder but keeps your settings.
 
-Each release is installed and checked on this machine before it ships. For 1.2.0 that was:
-silent per-user install, Programs and Features reporting `QuaziNote 1.2.0` (publisher
-`Quazi`), the installed binary reporting `--version` 1.2.0 and passing `--self-test`
-(90 checks), and screenshots of the installed build showing the formatted page view over the
-user's own document and Escape returning the tab to the style it had before. The same build,
-run from the publish folder, was screenshotted in both themes: the grey canvas and white sheet
-in light, dark sheet on darker canvas in dark, the four-item Editor style submenu with the
-current style checked, and the split preview rendering nested lists. The installed build
-reports Direct3D render tier 2 on an AMD Radeon RX 7800 XT. An
-earlier round also verified a silent uninstall that left no files, shortcut or registry entry
-behind and preserved `%APPDATA%\QuaziNote`.
+Each release is installed and checked on this machine before it ships. For 1.3.0 that was:
+silent per-user install, the installed binary hashing identical to the publish that went into
+the installer, `--version` reporting 1.3.0 and `--self-test` passing (103 checks), the window
+title reading `syntax-sample.md - QuaziNote`, and the themed dropdowns, combo boxes and tooltips
+rendered in the dark palette and inspected as images. The colour layer was inspected the same way
+for all five languages — glyph geometry matched the uncoloured render to within 99–100 %, so the
+overlay paints over exactly the text the editor draws and moves nothing.
 
 ## Repository layout
 
 ```
-src/QuaziNote/      the application (Core = testable logic, Services = file/print/render,
+src/QuaziNote/      the application (Core = testable logic, including the syntax model,
+                    scanners and colouring rules; Services = file/print/render,
                     Controls = editor and find bar, Dialogs, Themes)
 tests/              xUnit suite over Core and Services
 docs/               the Notepad behaviour spec

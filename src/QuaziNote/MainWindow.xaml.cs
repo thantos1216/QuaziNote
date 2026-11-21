@@ -169,6 +169,13 @@ public partial class MainWindow : Window
         UpdateStatusBar();
         UpdateWindowTitle();
         ActiveEditor?.FocusEditor();
+
+        if (ActiveEditor is not null)
+        {
+            // A hidden tab has no layout to measure against, so its colours are painted once it is on screen.
+            EditorView shown = ActiveEditor;
+            Dispatcher.BeginInvoke(new Action(shown.RefreshSyntaxLayer));
+        }
     }
 
     private void OnEditorStateChanged(object? sender, EventArgs e)
@@ -582,6 +589,22 @@ public partial class MainWindow : Window
 
         CaptureGeometry();
         SaveSessionIntoSettings();
+    }
+
+    /// <summary>
+    /// Double-clicking the tab strip opens another window, the way a browser tab strip does. Only a click
+    /// that reaches the strip itself counts: a double click inside the open document hits the text editor,
+    /// so that keeps selecting words, and a click that lands on a button keeps its own meaning.
+    /// </summary>
+    private void OnTabBarDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource != sender)
+        {
+            return;
+        }
+
+        NewWindow();
+        e.Handled = true;
     }
 
     /// <summary>Notepad's single-instance switch: a new process opens its own window.</summary>

@@ -50,8 +50,14 @@ public enum MarkdownInlineKind
     Image,
 }
 
-/// <summary>One inline run. Text holds the label of a link or image; Url the address.</summary>
-public sealed record MarkdownInline(MarkdownInlineKind Kind, string Text, string Url = "");
+/// <summary>
+/// One inline run. Text holds the label of a link or image; Url the address. Children carries the
+/// parsed runs inside an emphasis run or a link label so formatting nests instead of turning literal.
+/// </summary>
+public sealed record MarkdownInline(MarkdownInlineKind Kind, string Text, string Url = "")
+{
+    public List<MarkdownInline> Children { get; init; } = [];
+}
 
 /// <summary>
 /// A small, deterministic markdown reader: enough of CommonMark to render notes (headings, emphasis,
@@ -254,27 +260,42 @@ public static class MarkdownParser
                     if (urlEnd > close && IsSafeUrl(url, image))
                     {
                         Flush();
+                        string label = s[(open + 1)..close];
+                        bool nest = !image;
                         runs.Add(new MarkdownInline(
                             image ? MarkdownInlineKind.Image : MarkdownInlineKind.Link,
-                            s[(open + 1)..close],
-                            url));
+                            label,
+                            url)
+                        {
+                            // The words of a link can themselves be bold or italic.
+                            Children = nest ? ParseInlines(label) : [],
+                        });
                         i = urlEnd + 1;
                         continue;
                     }
                 }
             }
 
-            if ((c == '*' && Starts(s, i, "**")) || (c == '~' && Starts(s, i, "~~")))
+            if (c == '*' && Starts(s, i, "**"))
             {
-                string marker = c == '*' ? "**" : "~~";
-                int end = s.IndexOf(marker, i + 2, StringComparison.Ordinal);
+                int end = FindCloser(s, i + 2, '*', 2);
                 if (end > i)
                 {
                     Flush();
-                    runs.Add(new MarkdownInline(
-                        c == '*' ? MarkdownInlineKind.Strong : MarkdownInlineKind.Strike,
-                        s[(i + 2)..end]));
-                    i = end + marker.Length;
+                    runs.Add(Nested(MarkdownInlineKind.Strong, s[(i + 2)..end]));
+                    i = end + 2;
+                    continue;
+                }
+            }
+
+            if (c == '~' && Starts(s, i, "~~"))
+            {
+                int end = FindCloser(s, i + 2, '~', 2);
+                if (end > i)
+                {
+                    Flush();
+                    runs.Add(Nested(MarkdownInlineKind.Strike, s[(i + 2)..end]));
+                    i = end + 2;
                     continue;
                 }
             }
@@ -283,11 +304,11 @@ public static class MarkdownParser
             {
                 // A lone underscore inside snake_case is part of the word, not an emphasis marker.
                 bool wordInner = c == '_' && i > 0 && char.IsLetterOrDigit(s[i - 1]);
-                int end = wordInner ? -1 : s.IndexOf(c, i + 1);
+                int end = wordInner ? -1 : FindCloser(s, i + 1, c, 1);
                 if (end > i + 1 && s[end - 1] != ' ' && (end + 1 >= s.Length || !char.IsLetterOrDigit(s[end + 1]) || c == '*'))
                 {
                     Flush();
-                    runs.Add(new MarkdownInline(MarkdownInlineKind.Emphasis, s[(i + 1)..end]));
+                    runs.Add(Nested(MarkdownInlineKind.Emphasis, s[(i + 1)..end]));
                     i = end + 1;
                     continue;
                 }
@@ -299,6 +320,43 @@ public static class MarkdownParser
 
         Flush();
         return runs;
+    }
+
+    /// <summary>
+    /// An emphasis run keeps its inner text for plain consumers and the parsed inner runs so the
+    /// preview can nest, for example italic inside bold or struck text inside bold.
+    /// </summary>
+    private static MarkdownInline Nested(MarkdownInlineKind kind, string inner)
+        => new(kind, inner) { Children = ParseInlines(inner) };
+
+    /// <summary>
+    /// Index of the delimiter that closes a run of <paramref name="marker"/> markers, or -1. A
+    /// candidate in the middle of a longer run is skipped so the run tail closes the emphasis,
+    /// which is what makes the third asterisk of "Hello *World***" belong to the inner italic.
+    /// </summary>
+    private static int FindCloser(string s, int from, char markerChar, int marker)
+    {
+        for (int j = Math.Max(from, 1); j + marker <= s.Length; j++)
+        {
+            if (s[j] != markerChar || !Starts(s, j, new string(markerChar, marker)))
+            {
+                continue;
+            }
+
+            if (j + marker < s.Length && s[j + marker] == markerChar)
+            {
+                continue;
+            }
+
+            if (s[j - 1] is ' ' or '\t')
+            {
+                continue;
+            }
+
+            return j;
+        }
+
+        return -1;
     }
 
     private static (List<string> Items, List<int> Depths, int Next) CollectList(string[] lines, int start, Regex pattern)

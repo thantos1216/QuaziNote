@@ -282,13 +282,13 @@ public static class MarkdownRenderer
             switch (inline.Kind)
             {
                 case MarkdownInlineKind.Strong:
-                    inlines.Add(new Run(inline.Text) { FontWeight = FontWeights.Bold });
+                    inlines.Add(Styled(inline, new Span { FontWeight = FontWeights.Bold }));
                     break;
                 case MarkdownInlineKind.Emphasis:
-                    inlines.Add(new Run(inline.Text) { FontStyle = FontStyles.Italic });
+                    inlines.Add(Styled(inline, new Span { FontStyle = FontStyles.Italic }));
                     break;
                 case MarkdownInlineKind.Strike:
-                    inlines.Add(new Run(inline.Text) { TextDecorations = TextDecorations.Strikethrough });
+                    inlines.Add(Styled(inline, new Span { TextDecorations = TextDecorations.Strikethrough }));
                     break;
                 case MarkdownInlineKind.Code:
                 {
@@ -299,13 +299,13 @@ public static class MarkdownRenderer
                 }
 
                 case MarkdownInlineKind.Link:
-                    inlines.Add(LinkFor(inline.Url, inline.Text.Length > 0 ? inline.Text : inline.Url));
+                    inlines.Add(LinkFor(inline.Url, inline.Text, inline.Children));
                     break;
 
                 case MarkdownInlineKind.Image:
                     // The preview never fetches remote pixels: it names the image instead.
                     inlines.Add(new Run("\u25a4 "));
-                    inlines.Add(LinkFor(inline.Url, string.IsNullOrEmpty(inline.Text) ? inline.Url : inline.Text));
+                    inlines.Add(LinkFor(inline.Url, string.IsNullOrEmpty(inline.Text) ? inline.Url : inline.Text, null));
                     break;
 
                 default:
@@ -315,14 +315,33 @@ public static class MarkdownRenderer
         }
     }
 
-    private static Inline LinkFor(string url, string label)
+    /// <summary>A formatting run holding the parsed inner runs, so styles nest instead of turning literal.</summary>
+    private static Inline Styled(MarkdownInline inline, Span container)
+    {
+        List<MarkdownInline> inner = inline.Children.Count > 0
+            ? inline.Children
+            : [new MarkdownInline(MarkdownInlineKind.Text, inline.Text)];
+        AddInlines(container.Inlines, inner);
+        return container;
+    }
+
+    private static Inline LinkFor(string url, string label, List<MarkdownInline>? children)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target) || !target.Scheme.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
             return new Run(label);
         }
 
-        var link = new Hyperlink(new Run(label)) { NavigateUri = target };
+        var link = new Hyperlink { NavigateUri = target };
+        if (children is { Count: > 0 })
+        {
+            AddInlines(link.Inlines, children);
+        }
+        else
+        {
+            link.Inlines.Add(new Run(label.Length > 0 ? label : url));
+        }
+
         link.RequestNavigate += OnNavigate;
         AutomationProperties.SetName(link, $"Open {url}");
         return link;

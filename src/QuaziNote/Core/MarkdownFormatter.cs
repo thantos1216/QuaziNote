@@ -93,11 +93,14 @@ public static class MarkdownFormatter
         string label = Slice(doc.Text, doc.SelectionStart, doc.SelectionLength);
         if (label.Length == 0)
         {
-            label = url;
+            // Nothing selected: the address is inserted at the caret and the caret lands after it,
+            // so the document around it stays untouched.
+            string withAddress = $"[{url}]({url})";
+            return Insert(doc, withAddress, withAddress.Length);
         }
 
         string inserted = $"[{label}]({url})";
-        return Replace(doc, inserted, 0, inserted.Length);
+        return Replace(doc, inserted, 1, label.Length);
     }
 
     public static TextEdit Image(TextEdit doc, string url)

@@ -45,6 +45,6 @@
         </Border>
 
         <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0"
-                    SelectionChanged="OnTabSelectionChanged"/>
+                    SelectionChanged="OnTabSelectionChanged" PreviewMouseDoubleClick="OnTabBarDoubleClick"/>
     </DockPanel>
 </Window>

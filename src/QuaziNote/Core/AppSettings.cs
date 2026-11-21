@@ -40,6 +40,9 @@ public sealed class AppSettings
     public bool ShowStatusBar { get; set; } = true;
     public bool WordWrap { get; set; } = false;
     public bool AutoIndent { get; set; } = true;
+
+    /// <summary>Colour markdown and code in the editor. Text is never changed, only painted.</summary>
+    public bool SyntaxColours { get; set; } = true;
     public bool ShowTabs { get; set; } = true;
     public string DefaultEncoding { get; set; } = EncodingLabels.Utf8;
     public string DefaultLineEnding { get; set; } = "Windows (CRLF)";

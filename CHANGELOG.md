@@ -1,5 +1,52 @@
 # Release notes
 
+## 1.3.0
+
+### New
+
+- **Syntax colouring.** Markdown, Python, JavaScript, HTML and C# documents are tinted while you
+  type — keywords, strings, comments, numbers, decorators and decorators, tags and attributes,
+  function names, headings, list markers and quotes each get their own colour, taken from the
+  theme so light and dark both stay readable. The language comes from the file's extension
+  (`.md`, `.py`, `.js`, `.html`, `.cs`; plus `.mjs`, `.cjs`, `.jsx`, `.htm`, `.xhtml`, `.mdown`,
+  `.mkd`, `.pyw`), and an unsaved markdown tab colours itself as soon as it is in a markdown
+  style. Settings → *Colour markdown and code* turns the whole feature off. It is colour only:
+  no parser judgement, no error squiggles, and nothing in your text changes.
+- **Double-click the tab strip to start another window.** Double-clicking a tab's name opens a
+  fresh QuaziNote window, the way a browser tab strip does. A tab's close button keeps its own
+  meaning, and a double click inside the open document still selects a word.
+- **Lists keep going.** Pressing Enter at the end of a bullet (`-`, `*`, `+`), a numbered item
+  (`1.` or `1)`) or a task item (`- [ ]`) writes the next marker, increasing the number, and a
+  task item carries `[ ] ` over. Pressing Enter on an empty item finishes the list instead.
+
+### Fixed
+
+- Pressing Enter no longer left the last character of the line selected, and the cursor lands
+  where you would expect with word wrap and indentation.
+- Formatting nests: *italic inside **bold**, and `~~struck~~` text now renders struck through
+  rather than showing the tildes.
+- The Search with… / Define with… items follow the configured engine (Google by default) instead
+  of showing Bing, and the window title reads "- QuaziNote".
+- Inserting a link no longer selects and deletes the whole document; the link is written at the
+  caret, or wraps the current selection.
+- The popups that did not follow the theme now do: the status-bar dropdowns for line endings,
+  encoding and zoom, the combo boxes, and the hover tooltips over the markdown toolbar all draw
+  from the theme's palette in light and dark.
+
+### Notes
+
+- Colouring is paint only. The buffer, its line endings and your encoding are untouched, and the
+  text is still read by screen readers and UI Automation from the editor itself.
+- A document longer than 250 000 characters is left uncoloured, and colouring is off in the
+  formatted page view, which is a typeset reading surface rather than an editor.
+- Fenced code blocks are coloured as one block rather than re-parsed in the block's own language,
+  and the `---` lines of front matter render plain while the text between them is grey. PascalCase
+  names that are not calls are coloured as types, the same way an editor colours a class name.
+- A selected run is drawn with a softened selection brush so coloured text stays legible under
+  the selection.
+- 267 xUnit tests and 103 in-app self-test checks pass; the installed build reports 1.3.0,
+  searches with Google, and shows the themed dropdowns in dark.
+
 ## 1.2.0
 
 ### New
