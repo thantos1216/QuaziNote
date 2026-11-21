@@ -432,6 +432,12 @@ public partial class EditorView : UserControl
         }
 
         Editor.SelectedText = action.Insert;
+
+        // Replacing the selection leaves the caret behind a selection over the text just written,
+        // which makes the next Enter rewrite that same text instead of adding a line. Collapse the
+        // selection and put the caret at the end of what was written.
+        Editor.SelectionLength = 0;
+        Editor.CaretIndex = Math.Min(caret - action.DeleteBeforeCaret + action.Insert.Length, Editor.Text.Length);
         e.Handled = true;
     }
 

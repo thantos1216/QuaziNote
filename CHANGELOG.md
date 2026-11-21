@@ -1,5 +1,29 @@
 # Release notes
 
+## 1.3.1
+
+### Fixed
+
+- **Enter really does start a new line.** The 1.3.0 fix stopped the line end from being selected,
+  but the caret was left sitting in front of a one-character selection over the newline that had
+  just been written, so the *next* Enter rewrote that character instead of adding a line. The
+  selection is now collapsed and the caret placed at the end of what Enter wrote, so every Enter
+  adds exactly one line break and moves the cursor down one line — in plain text, in the markdown
+  styles, and with list continuation. Verified on the installed build: two Enters in a row take the
+  caret from Ln 1 to Ln 2 to Ln 3, the document grows by one character each time, and no selection
+  is reported.
+- **Double-clicking a tab's name starts a new window again.** The new Enter handling moved the
+  gesture guard onto an element test that never matched, so the double-click was swallowed by the
+  tab control and no window was launched. The gesture is now recognised by the elements that make
+  up a tab's own chrome — its name and the unsaved-changes dot — instead of by element identity at
+  the event level. A double click inside the open document still selects a word (verified: a
+  double click on "alpha" selected 5 characters and opened no window), and a tab's close button
+  keeps its own meaning.
+
+### Notes
+
+- 267 xUnit tests and 103 in-app self-test checks pass; the installed build reports 1.3.1.
+
 ## 1.3.0
 
 ### New

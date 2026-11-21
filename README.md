@@ -198,20 +198,23 @@ dotnet publish src\QuaziNote\QuaziNote.csproj -c Release -r win-x64 --self-conta
 iscc installer\quazinote.iss
 ```
 
-Output: `installer\Output\QuaziNote-1.3.0-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
+Output: `installer\Output\QuaziNote-1.3.1-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
 Machine-wide by default, `/CURRENTUSER` for a per-user install without elevation. The
 installed copy puts its binaries in `Program Files\QuaziNote` (or
 `%LOCALAPPDATA%\Programs\QuaziNote` for a per-user install), one Start Menu entry, an
 optional desktop icon, and its own entry in Programs and Features; uninstalling removes the
 program folder but keeps your settings.
 
-Each release is installed and checked on this machine before it ships. For 1.3.0 that was:
-silent per-user install, the installed binary hashing identical to the publish that went into
-the installer, `--version` reporting 1.3.0 and `--self-test` passing (103 checks), the window
-title reading `syntax-sample.md - QuaziNote`, and the themed dropdowns, combo boxes and tooltips
-rendered in the dark palette and inspected as images. The colour layer was inspected the same way
-for all five languages — glyph geometry matched the uncoloured render to within 99–100 %, so the
-overlay paints over exactly the text the editor draws and moves nothing.
+Each release is installed and checked on this machine before it ships. For 1.3.1 that was:
+per-user install, the installed binary hashing identical to the publish that went into
+the installer, `--version` reporting 1.3.1 and `--self-test` passing (103 checks), then the two
+mouse/keyboard gestures on the installed window: Enter pressed twice took the caret Ln 1 → Ln 2 →
+Ln 3 with the document growing one character each press and no selection reported, a double click
+on a tab's name launched a second window, and a double click on the word "alpha" inside the
+document selected 5 characters and launched none. Earlier rounds also verified the window title,
+the themed dropdowns, combo boxes and tooltips in the dark palette, and the colour layer for all
+five languages (glyph geometry matched the uncoloured render to within 99–100 %, so the overlay
+paints over exactly the text the editor draws and moves nothing).
 
 ## Repository layout
 

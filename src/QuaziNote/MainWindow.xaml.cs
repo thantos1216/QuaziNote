@@ -49,7 +49,7 @@ public partial class MainWindow : Window
     private bool HasTabs => Tabs.Items.Count > 0;
 
     /// <summary>Small record of the header visuals so titles and dirty dots can be refreshed.</summary>
-    private sealed record TabChrome(TextBlock Title, TextBlock Dirty, Button Close);
+    private sealed record TabChrome(TextBlock Title, TextBlock Dirty, Button Close, StackPanel Panel);
 
     // --------------------------------------------------------------------------------------
     // Tabs
@@ -113,7 +113,7 @@ public partial class MainWindow : Window
         headerPanel.Children.Add(close);
         item.Header = headerPanel;
 
-        _chrome[item] = new TabChrome(title, dirty, close);
+        _chrome[item] = new TabChrome(title, dirty, close, headerPanel);
         Tabs.Items.Add(item);
 
         if (activate)
@@ -598,13 +598,23 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnTabBarDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource != sender)
+        if (e.OriginalSource != sender && !ClickReachedTabChrome((FrameworkElement)e.OriginalSource))
         {
             return;
         }
 
         NewWindow();
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// A double click counts for this gesture when it lands on a tab's own chrome: its name, the unsaved
+    /// changes dot, or the panel around them. A double click inside the open document hits the text editor
+    /// instead, so word selection keeps working, and the close button keeps its own meaning.
+    /// </summary>
+    private bool ClickReachedTabChrome(FrameworkElement source)
+    {
+        return _chrome.Values.Any(chrome => chrome.Title == source || chrome.Dirty == source || chrome.Panel == source);
     }
 
     /// <summary>Notepad's single-instance switch: a new process opens its own window.</summary>
