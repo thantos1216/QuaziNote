@@ -18,7 +18,78 @@ public partial class App : Application
     /// <summary>--light / --dark for this process only; the saved preference is untouched.</summary>
     public static AppTheme? ForcedTheme { get; private set; }
 
-    public static void SaveSettings() => SettingsStore.Save(Settings);
+    private Mutex? _instance;
+    private bool _ownsInstance;
+    private readonly CancellationTokenSource _stop = new();
+    private DispatcherTimer? _sessionTimer;
+    private static string PipeName => "QuaziNote-" + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+
+    public static void SaveSettings()
+    {
+        var app = (App)Current;
+        if (!app._ownsInstance) return;
+        var windows = app.Windows.OfType<MainWindow>().Where(w => w.SessionReady).ToArray();
+        if (windows.Length > 0)
+            Settings.Session = Settings.RestoreSession ? windows.SelectMany(w => w.CaptureSession()).ToList() : [];
+        SettingsStore.Save(Settings);
+    }
+
+    public static void ScheduleSessionSave()
+    {
+        var app = (App)Current;
+        app._sessionTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        app._sessionTimer.Stop();
+        app._sessionTimer.Tick -= app.SaveSessionTick;
+        app._sessionTimer.Tick += app.SaveSessionTick;
+        app._sessionTimer.Start();
+    }
+
+    private void SaveSessionTick(object? sender, EventArgs e)
+    {
+        _sessionTimer!.Stop();
+        try { SaveSettings(); }
+        catch (Exception error) { LogError("checkpointing session", error); }
+    }
+
+    public void OpenWindow(LaunchOptions launch)
+    {
+        var window = new MainWindow(launch);
+        MainWindow = window;
+        window.Show();
+        window.Closed += (_, _) =>
+        {
+            if (Windows.OfType<MainWindow>().Any(w => w.SessionReady)) SaveSettings();
+        };
+        SaveSettings();
+    }
+
+    private async Task ListenForLaunches()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            try
+            {
+                using var pipe = new System.IO.Pipes.NamedPipeServerStream(PipeName,
+                    System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte,
+                    System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
+                await pipe.WaitForConnectionAsync(_stop.Token);
+                using var reader = new StreamReader(pipe, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
+                string? json = await reader.ReadLineAsync(_stop.Token);
+                string[] args = System.Text.Json.JsonSerializer.Deserialize<string[]>(json ?? "[]")!;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    var launch = CommandLine.Parse(args);
+                    if (launch.NewWindow) OpenWindow(launch);
+                    else if (Windows.OfType<MainWindow>().FirstOrDefault() is MainWindow window)
+                        window.OpenRequestedFiles(launch.Files);
+                });
+                await writer.WriteLineAsync("opened");
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception error) { LogError("receiving file launch", error); }
+        }
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -80,9 +151,31 @@ public partial class App : Application
             return;
         }
 
-        var window = new MainWindow();
-        MainWindow = window;
-        window.Show();
+        _instance = new Mutex(false, @"Local\" + PipeName);
+        try { _ownsInstance = _instance.WaitOne(0); }
+        catch (AbandonedMutexException) { _ownsInstance = true; }
+        if (!_ownsInstance)
+        {
+            try
+            {
+                using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", PipeName, System.IO.Pipes.PipeDirection.InOut);
+                pipe.Connect(10000);
+                using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
+                using var reader = new StreamReader(pipe, leaveOpen: true);
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(e.Args.Select(arg =>
+                    Launch.Files.Contains(arg) ? Path.GetFullPath(arg) : arg).ToArray()));
+                if (reader.ReadLine() != "opened") throw new IOException("The running application did not accept the request.");
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show($"Could not send the request to QuaziNote. Please retry.\n\n{error.Message}", "QuaziNote");
+                Environment.ExitCode = 1;
+            }
+            Shutdown();
+            return;
+        }
+        OpenWindow(Launch);
+        _ = ListenForLaunches();
 
         if (Launch.FrameProbe)
         {
@@ -264,13 +357,17 @@ public partial class App : Application
     {
         try
         {
-            SettingsStore.Save(Settings);
+            SaveSettings();
         }
         catch (Exception error)
         {
             LogError("saving settings", error);
         }
 
+        _sessionTimer?.Stop();
+        _stop.Cancel();
+        if (_ownsInstance) _instance?.ReleaseMutex();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 

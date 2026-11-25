@@ -124,7 +124,7 @@ dotnet run   --project src\QuaziNote\QuaziNote.csproj
 Two layers, both runnable without a desktop session:
 
 ```
-dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 267 xUnit tests
+dotnet test tests\QuaziNote.Tests\QuaziNote.Tests.csproj   # 268 xUnit tests
 src\QuaziNote\bin\Debug\net10.0-windows\QuaziNote.exe --self-test
 ```
 
@@ -137,6 +137,16 @@ catalog and its URLs, caret and status-bar metrics, command-line parsing, settin
 persistence and print pagination. `--self-test` runs the same invariants inside the shipped
 binary (103 checks) so a released build can be validated on a machine that has no test
 tooling.
+
+A process-level session regression can also be run after publishing (close QuaziNote first):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-SessionLaunch.ps1
+```
+
+It temporarily backs up and replaces the current user's settings, checks launch forwarding
+and crash recovery, restores the settings in a finally block, and retains its backup and
+fixtures for inspection. Do not launch another QuaziNote instance during this test.
 
 Interactive checks drive the real window through UI Automation — tabs, editor text,
 status-bar strings — and are documented in the spec. On a machine whose session rejects
@@ -186,6 +196,15 @@ word wrap, status bar, render mode, `SearchEngine`, recent files and the open-ta
 (each tab remembers its `Mode`: `notepad`, `markdown`, `split` or `page`; the older boolean
 `Markdown` field is still written and still understood). Writes are atomic (temp file then
 move), so an interrupted save cannot leave a half-written file.
+Normal launches (including double-click and Open with) reuse the running process and add
+requested files without replacing existing tabs. On a cold launch, the previous session is
+restored first. Unsaved text, including untitled and emptied documents, is checkpointed after
+500 ms of inactivity and when the window closes; closing a window retains drafts without a
+save prompt when session restore is enabled. Closing an individual tab still asks about
+unsaved changes. Drafts are local recovery data, not writes to the original documents.
+Explicit new windows share the same process and session checkpoint. Diagnostics and printing
+do not write session settings.
+
 Deleting the folder resets the app; uninstalling leaves it alone on purpose.
 
 ## Installer
@@ -198,12 +217,15 @@ dotnet publish src\QuaziNote\QuaziNote.csproj -c Release -r win-x64 --self-conta
 iscc installer\quazinote.iss
 ```
 
-Output: `installer\Output\QuaziNote-1.3.1-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
+Output: `installer\Output\QuaziNote-1.3.2-x64-setup.exe` (~44 MB, x64 only, LZMA2 max).
 Machine-wide by default, `/CURRENTUSER` for a per-user install without elevation. The
 installed copy puts its binaries in `Program Files\QuaziNote` (or
 `%LOCALAPPDATA%\Programs\QuaziNote` for a per-user install), one Start Menu entry, an
 optional desktop icon, and its own entry in Programs and Features; uninstalling removes the
-program folder but keeps your settings.
+program folder but keeps your settings. Installation also registers QuaziNote in Windows
+**Open with** for text, Markdown, configuration and supported source-code extensions. It
+preserves existing default applications; choose QuaziNote in Open with and select Always if
+you want to change a default.
 
 Each release is installed and checked on this machine before it ships. For 1.3.1 that was:
 per-user install, the installed binary hashing identical to the publish that went into

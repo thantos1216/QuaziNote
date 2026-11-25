@@ -14,6 +14,7 @@ namespace QuaziNote.Controls;
 public partial class EditorView : UserControl
 {
     private string _savedText = string.Empty;
+    private bool _recoveredDraft;
     private bool _loading;
 
     /// <summary>Notepad measures the editor font in points; WPF lays out in DIPs (1pt = 1.333 DIP).</summary>
@@ -170,7 +171,7 @@ public partial class EditorView : UserControl
 
     public string SavedText => _savedText;
 
-    public bool IsDirty => !_loading && !string.Equals(Editor.Text, _savedText, StringComparison.Ordinal);
+    public bool IsDirty => !_loading && (_recoveredDraft || !string.Equals(Editor.Text, _savedText, StringComparison.Ordinal));
 
     public int CaretIndex => Editor.CaretIndex;
 
@@ -218,12 +219,21 @@ public partial class EditorView : UserControl
         Editor.ScrollToHome();
         _loading = false;
         _savedText = text;
+        _recoveredDraft = false;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void RestoreDraft(string text)
+    {
+        ReplaceAllText(text);
+        _recoveredDraft = true;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void MarkSaved(string text)
     {
         _savedText = text;
+        _recoveredDraft = false;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 

@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private bool _restoringGeometry;
     private bool _confirmedExit;
 
-    public MainWindow()
+    public MainWindow(LaunchOptions? launch = null)
     {
         InitializeComponent();
 
@@ -34,14 +34,26 @@ public partial class MainWindow : Window
 
         _restoringGeometry = true;
         RestoreWindowGeometry();
-        RestoreStartupTabs(App.Launch);
+        RestoreStartupTabs(launch ?? App.Launch);
         _restoringGeometry = false;
+        SessionReady = true;
 
         SyncCheckableMenuItems();
         UpdateMarkdownToolbarVisibility();
         UpdateStatusBar();
 
         ContentRendered += (_, _) => WindowTheme.ApplyTitleBar(this, App.TitleBarShouldBeDark());
+    }
+
+    public bool SessionReady { get; private set; }
+
+    public void OpenRequestedFiles(IEnumerable<string> files)
+    {
+        foreach (string file in files) OpenPath(file);
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        App.SaveSettings();
     }
 
     public EditorView? ActiveEditor => (Tabs.SelectedItem as TabItem)?.Content as EditorView;
@@ -122,6 +134,7 @@ public partial class MainWindow : Window
         }
 
         RefreshTabHeader(item);
+        App.ScheduleSessionSave();
         UpdateTabVisibility();
         UpdateStatusBar();
         editor.FocusEditor();
@@ -192,6 +205,7 @@ public partial class MainWindow : Window
         }
 
         UpdateStatusBar();
+        App.ScheduleSessionSave();
     }
 
     private void OnFilesDropped(object? sender, string[] paths)
@@ -581,14 +595,15 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_confirmedExit && !ConfirmDiscardAllTabs())
+        if (!_settings.RestoreSession && !_confirmedExit && !ConfirmDiscardAllTabs())
         {
             e.Cancel = true;
             return;
         }
 
         CaptureGeometry();
-        SaveSessionIntoSettings();
+        App.SaveSettings();
+        SessionReady = false;
     }
 
     /// <summary>
@@ -618,16 +633,5 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Notepad's single-instance switch: a new process opens its own window.</summary>
-    private static void NewWindow()
-    {
-        try
-        {
-            string exe = Environment.ProcessPath ?? "quazinote.exe";
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--new-window") { UseShellExecute = false });
-        }
-        catch (Exception error)
-        {
-            MessageBox.Show($"QuaziNote could not start another window.\n\n{error.Message}", "QuaziNote", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
+    private static void NewWindow() => ((App)Application.Current).OpenWindow(new LaunchOptions { NewWindow = true });
 }

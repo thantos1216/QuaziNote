@@ -19,27 +19,22 @@ public partial class MainWindow
 
     private void RestoreStartupTabs(LaunchOptions launch)
     {
-        foreach (string file in launch.Files)
-        {
-            OpenPath(file);
-        }
-
         bool restoredFromSession = false;
-        if (Tabs.Items.Count == 0 && _settings.RestoreSession && !launch.NewWindow)
+        if (_settings.RestoreSession && !launch.NewWindow)
         {
-            foreach (TabSession session in _settings.Session)
-            {
+            foreach (TabSession session in _settings.Session.ToArray())
                 AddTab(RestoreTab(session), activate: false);
-            }
-
             restoredFromSession = Tabs.Items.Count > 0;
         }
+
+        foreach (string file in launch.Files)
+            OpenPath(file);
 
         if (Tabs.Items.Count == 0)
         {
             AddTab(CreateEditor());
         }
-        else if (restoredFromSession)
+        else if (restoredFromSession && launch.Files.Count == 0)
         {
             Tabs.SelectedIndex = Tabs.Items.Count - 1;
         }
@@ -53,35 +48,18 @@ public partial class MainWindow
         editor.Mode = session.ResolveMode();
         editor.Zoom = session.Zoom <= 0 ? 1.0 : session.Zoom;
 
-        if (session.FilePath is not null && FileService.Exists(session.FilePath))
-        {
-            OpenResult result = FileService.Open(session.FilePath);
-            if (result.Outcome == OpenOutcome.Success && result.File is not null)
-            {
-                editor.LoadDocument(result.File.Text, result.File.Path, result.File.EncodingLabel, result.File.LineEnding);
-                return editor;
-            }
-        }
-
-        editor.LoadDocument(string.Empty, null, session.Encoding, editor.LineEnding);
-
-        if (session.IsDirty && !string.IsNullOrEmpty(session.DraftText))
-        {
-            editor.ReplaceAllText(session.DraftText);
-        }
-
+        OpenResult? result = session.FilePath is not null ? FileService.Open(session.FilePath) : null;
+        LoadedFile? file = result?.File;
+        editor.LoadDocument(file?.Text ?? string.Empty, session.FilePath,
+            session.IsDirty ? session.Encoding : file?.EncodingLabel ?? session.Encoding,
+            session.IsDirty ? LineEndings.Parse(session.LineEnding) : file?.LineEnding ?? editor.LineEnding);
+        if (session.IsDirty && session.DraftText is not null)
+            editor.RestoreDraft(session.DraftText);
         return editor;
     }
 
-    private void SaveSessionIntoSettings()
+    public IEnumerable<TabSession> CaptureSession()
     {
-        _settings.Session.Clear();
-
-        if (!_settings.RestoreSession)
-        {
-            return;
-        }
-
         foreach (TabItem item in Tabs.Items.OfType<TabItem>())
         {
             if (item.Content is not EditorView editor)
@@ -89,7 +67,7 @@ public partial class MainWindow
                 continue;
             }
 
-            _settings.Session.Add(new TabSession
+            yield return new TabSession
             {
                 FilePath = editor.FilePath,
                 DraftText = editor.IsDirty ? editor.Text : null,
@@ -99,7 +77,7 @@ public partial class MainWindow
                 Markdown = editor.Mode != EditorMode.Notepad,
                 Mode = EditorModes.Key(editor.Mode),
                 IsDirty = editor.IsDirty,
-            });
+            };
         }
     }
 
@@ -368,6 +346,7 @@ public partial class MainWindow
         int index = Tabs.Items.IndexOf(item);
         _chrome.Remove(item);
         Tabs.Items.Remove(item);
+        App.SaveSettings();
 
         if (Tabs.Items.Count == 0)
         {

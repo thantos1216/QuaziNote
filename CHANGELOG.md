@@ -1,5 +1,28 @@
 # Release notes
 
+## 1.3.2
+
+### Fixed
+
+- Installer registers QuaziNote as an Open with option for text, Markdown, configuration
+  and supported source files without changing Windows default applications.
+- File launches restore existing tabs first and reuse the running application, avoiding
+  independent processes overwriting session state. Explicit new windows share session storage.
+- Named and untitled unsaved drafts, including empty text and missing-file drafts, survive
+  restart. Session checkpoints run after 500 ms of inactivity and on window close; original
+  files are only written by save commands. Individual tab closure still prompts for changes.
+
+### Validation
+
+- 268 xUnit tests pass, including a WPF session regression covering file launches,
+  saved-file drafts, untitled drafts, empty missing-file drafts and duplicate-file activation.
+- Published binary: 103 self-tests pass. Process-level regression verifies cold file launches,
+  file/direct/new-window forwarding, forced-kill recovery, normal close and unchanged originals.
+- Inno Setup 6 build and temporary per-user installation pass; registry command quoting,
+  text Open with registration and installed DLL hash verified. Installed process regression
+  passes; temporary installation removed. Machine-wide upgrade and Explorer menu UI were not
+  exercised; the existing Program Files installation must be upgraded with the new installer.
+
 ## 1.3.1
 
 ### Fixed
