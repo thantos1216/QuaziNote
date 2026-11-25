@@ -60,6 +60,14 @@ public static class EditorModes
         ? returnMode == EditorMode.Page ? EditorMode.Markdown : returnMode
         : EditorMode.Page;
 
+    public static string StatusLabel(EditorMode mode) => mode switch
+    {
+        EditorMode.Markdown => "Markdown",
+        EditorMode.Split => "Markdown (Split screen)",
+        EditorMode.Page => "Markdown (Formatted page)",
+        _ => "Text",
+    };
+
     public static string Label(EditorMode mode) => mode switch
     {
         EditorMode.Markdown => "Markdown style",

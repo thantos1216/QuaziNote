@@ -32,6 +32,9 @@
                             Height="20" Padding="6,0" ToolTip="Restore default zoom (Ctrl+0)" Click="OnResetZoom"/>
                     <TextBlock Style="{StaticResource Text.Status}" Text="  |  "/>
                     <TextBlock x:Name="CharacterText" Style="{StaticResource Text.Status}" Text="0 characters" Margin="0,0,12,0"/>
+                    <Button x:Name="FileTypeButton" Content="Text" Height="20" Padding="6,0" Margin="0,0,10,0"
+                            AutomationProperties.Name="File type and editor view"
+                            ToolTip="Change file type and editor view" Click="OnFileTypeClick"/>
                     <Button x:Name="LineEndingButton" Content="Windows (CRLF)" Height="20" Padding="6,0"
                             ToolTip="Change line endings" Click="OnLineEndingClick"/>
                     <Button x:Name="EncodingButton" Content="UTF-8" Height="20" Padding="6,0" Margin="10,0,0,0"

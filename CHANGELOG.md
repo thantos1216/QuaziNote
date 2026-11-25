@@ -1,5 +1,26 @@
 # Release notes
 
+## 1.3.3
+
+### New
+
+- Double-click empty tab-bar space to create a new untitled Text tab and start typing.
+  Existing tab-name double-clicks still open a new window; document word selection is unchanged.
+- Click the Text/Markdown status-bar selector to switch the active tab between Text,
+  Markdown, Markdown (Split screen), and Markdown (Formatted page). The selector follows tab
+  changes and the View menu. Text and unsaved state are preserved, and the chosen view is
+  retained by session recovery. Existing files keep their names/extensions; Save As offers
+  `.txt` or `.md` according to the selected style.
+
+### Validation
+
+- 268 xUnit tests pass. The WPF regression exercises empty tab-strip hit testing and
+  double-click handling, checks content clicks do not add tabs, and uses the status-bar
+  menu to switch through all four views while preserving draft text and session mode.
+- Release self-contained application and Inno Setup installer rebuilt. All 103 shipped
+  self-tests pass. Existing installed app was left running; installer upgrade and physical
+  mouse gestures were not exercised for this release.
+
 ## 1.3.2
 
 ### Fixed

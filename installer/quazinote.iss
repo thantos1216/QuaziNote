@@ -15,7 +15,7 @@
 ; target machine needs no prerequisites.
 
 #define AppName "QuaziNote"
-#define AppVersion "1.3.2"
+#define AppVersion "1.3.3"
 #define AppPublisher "Quazi"
 #define PublishDir "..\build\publish"
 

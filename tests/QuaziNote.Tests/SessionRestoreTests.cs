@@ -1,6 +1,9 @@
 using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using QuaziNote.Core;
 using Xunit;
 
@@ -46,6 +49,48 @@ public class SessionRestoreTests
                 Assert.Equal("edited draft", window.ActiveEditor!.Text);
                 Assert.True(window.ActiveEditor.IsDirty);
                 Assert.Equal("on disk", File.ReadAllText(original));
+                var tabsControl = (TabControl)window.FindName("Tabs");
+                window.UpdateLayout();
+                var headerPanel = (System.Windows.Controls.Primitives.TabPanel)tabsControl.Template.FindName("HeaderPanel", tabsControl);
+                Assert.Same(headerPanel, headerPanel.InputHitTest(new Point(
+                    headerPanel.ActualWidth - 2, headerPanel.ActualHeight / 2)));
+                var doubleClick = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Control.PreviewMouseDoubleClickEvent,
+                    Source = headerPanel,
+                };
+                tabsControl.RaiseEvent(doubleClick);
+                Assert.True(doubleClick.Handled);
+                Assert.Equal(5, window.CaptureSession().Count());
+                Assert.Null(window.ActiveEditor!.FilePath);
+                Assert.Equal("", window.ActiveEditor.Text);
+                Assert.Equal(EditorMode.Notepad, window.ActiveEditor.Mode);
+
+                // A click reaching the editor content must keep its normal selection meaning.
+                tabsControl.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Control.PreviewMouseDoubleClickEvent,
+                    Source = window.ActiveEditor,
+                });
+                Assert.Equal(5, window.CaptureSession().Count());
+
+                var selector = (Button)window.FindName("FileTypeButton");
+                Assert.Equal("Text", selector.Content);
+                window.ActiveEditor.ReplaceAllText("# draft");
+                foreach (EditorMode mode in Enum.GetValues<EditorMode>())
+                {
+                    selector.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var menu = selector.ContextMenu!;
+                    var option = menu.Items.OfType<MenuItem>().Single(item =>
+                        Equals(item.Header, EditorModes.StatusLabel(mode)));
+                    option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    menu.IsOpen = false;
+                    Assert.Equal(mode, window.ActiveEditor.Mode);
+                    Assert.Equal(EditorModes.StatusLabel(mode), selector.Content);
+                    Assert.Equal("# draft", window.ActiveEditor.Text);
+                    Assert.True(window.ActiveEditor.IsDirty);
+                    Assert.Equal(EditorModes.Key(mode), window.CaptureSession().Last().Mode);
+                }
                 window.Close();
                 app.Shutdown();
             }

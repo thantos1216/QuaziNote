@@ -245,6 +245,8 @@ public partial class MainWindow : Window
         StatusBar.Visibility = _settings.ShowStatusBar ? Visibility.Visible : Visibility.Collapsed;
 
         EditorView? editor = ActiveEditor;
+        FileTypeButton.Content = EditorModes.StatusLabel(editor?.Mode ?? EditorMode.Notepad);
+        FileTypeButton.IsEnabled = editor is not null;
         if (editor is null)
         {
             PositionText.Text = "Ln 1, Col 1";
@@ -271,6 +273,27 @@ public partial class MainWindow : Window
         LineEndingButton.Content = LineEndings.Label(editor.LineEnding);
         LineEndingButton.IsEnabled = true;
         ZoomButton.Content = $"{(int)Math.Round(editor.Zoom * 100)}%";
+    }
+
+    private void OnFileTypeClick(object sender, RoutedEventArgs e)
+    {
+        EditorView? editor = ActiveEditor;
+        if (editor is null) return;
+
+        var menu = new ContextMenu { PlacementTarget = FileTypeButton, Placement = PlacementMode.Top };
+        foreach (EditorMode mode in Enum.GetValues<EditorMode>())
+        {
+            var item = new MenuItem
+            {
+                Header = EditorModes.StatusLabel(mode),
+                IsCheckable = true,
+                IsChecked = editor.Mode == mode,
+            };
+            item.Click += (_, _) => SetEditorMode(mode);
+            menu.Items.Add(item);
+        }
+        FileTypeButton.ContextMenu = menu;
+        menu.IsOpen = true;
     }
 
     private void OnResetZoom(object sender, RoutedEventArgs e) => SetZoom(1.0);
@@ -606,20 +629,21 @@ public partial class MainWindow : Window
         SessionReady = false;
     }
 
-    /// <summary>
-    /// Double-clicking the tab strip opens another window, the way a browser tab strip does. Only a click
-    /// that reaches the strip itself counts: a double click inside the open document hits the text editor,
-    /// so that keeps selecting words, and a click that lands on a button keeps its own meaning.
-    /// </summary>
+    /// <summary>Empty tab-strip space creates a text tab; existing tab chrome opens a window.</summary>
     private void OnTabBarDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource != sender && !ClickReachedTabChrome((FrameworkElement)e.OriginalSource))
-        {
-            return;
-        }
+        if (e.ChangedButton != MouseButton.Left) return;
 
-        NewWindow();
-        e.Handled = true;
+        if (e.OriginalSource is TabPanel panel && ItemsControl.GetItemsOwner(panel) == Tabs)
+        {
+            NewTab();
+            e.Handled = true;
+        }
+        else if (e.OriginalSource is FrameworkElement source && ClickReachedTabChrome(source))
+        {
+            NewWindow();
+            e.Handled = true;
+        }
     }
 
     /// <summary>
